@@ -1,6 +1,7 @@
 package br.edu.uea.passanorte.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +21,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +35,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
@@ -42,9 +48,16 @@ import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
 import br.edu.uea.passanorte.ui.theme.NavyText
+import br.edu.uea.passanorte.ui.viewmodels.RouteWithProgress
+import br.edu.uea.passanorte.ui.viewmodels.RoutesViewModel
 
 @Composable
 fun MinhasRotasScreen(navController: NavHostController) {
+    val viewModel: RoutesViewModel = viewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -76,17 +89,58 @@ fun MinhasRotasScreen(navController: NavHostController) {
                     color = BodyText
                 )
                 Spacer(Modifier.height(16.dp))
-                RotaCard(
-                    nome = "Coração Histórico de Manaus",
-                    progresso = "3/4 pontos visitados",
-                    fracao = 0.75f
-                )
-                Spacer(Modifier.height(8.dp))
-                RotaCard(
-                    nome = "Sabores do Mercado",
-                    progresso = "0/3 pontos visitados",
-                    fracao = 0f
-                )
+                when {
+                    state.loading && state.routes.isEmpty() -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(color = GreenPrimary)
+                        }
+                    }
+                    state.errorMessage != null -> {
+                        Text(
+                            text = state.errorMessage ?: "",
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = CompassBrown,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                    state.routes.isEmpty() -> {
+                        Text(
+                            text = "Você ainda não está em nenhuma rota oficial.",
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = BodyText,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                    else -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.routes.forEach { item ->
+                                RotaCard(
+                                    item = item,
+                                    onClick = {
+                                        val routeId = item.route?.id ?: item.enrollment?.routeId
+                                        val firstPoint = item.route?.points?.firstOrNull()
+                                        if (routeId != null) {
+                                            if (item.completed) {
+                                                navController.navigate(Routes.conclusao(routeId))
+                                            } else if (firstPoint != null) {
+                                                navController.navigate(Routes.detalhe(firstPoint))
+                                            }
+                                        }
+                                    },
+                                    onEnroll = { id -> viewModel.enroll(id) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
         PassaNorteBottomBar(currentRoute = Routes.MINHAS_ROTAS) { route ->
@@ -135,12 +189,33 @@ private fun Header() {
 }
 
 @Composable
-private fun RotaCard(nome: String, progresso: String, fracao: Float) {
+private fun RotaCard(
+    item: RouteWithProgress,
+    onClick: () -> Unit,
+    onEnroll: (String) -> Unit
+) {
+    val enrolled = item.enrollment != null
+    val statusLabel = when {
+        item.completed -> "Concluída"
+        enrolled -> "Em andamento"
+        else -> "Inscrição disponível"
+    }
+    val statusColor = when {
+        item.completed -> GreenPrimary
+        enrolled -> CompassBrown
+        else -> BodyText
+    }
+    val fracao = if (item.totalPoints > 0) {
+        item.visitedCount.toFloat() / item.totalPoints.toFloat()
+    } else 0f
+
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
         shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (enrolled) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,14 +236,14 @@ private fun RotaCard(nome: String, progresso: String, fracao: Float) {
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = nome,
+                        text = item.route?.name ?: item.enrollment?.routeName ?: "Rota",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
                         color = NavyText
                     )
                     Text(
-                        text = progresso,
+                        text = "${item.visitedCount}/${item.totalPoints} pontos visitados",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 16.sp,
@@ -197,13 +272,36 @@ private fun RotaCard(nome: String, progresso: String, fracao: Float) {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Em andamento",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.5.sp,
-                color = GreenPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = statusLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp,
+                    color = statusColor,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!enrolled && item.route != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = GreenPrimary,
+                        modifier = Modifier.clickable { item.route?.id?.let(onEnroll) }
+                    ) {
+                        Text(
+                            text = "Iniciar rota",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.5.sp,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

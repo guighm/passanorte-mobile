@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -41,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +64,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import br.edu.uea.passanorte.data.EventOut
+import br.edu.uea.passanorte.data.TouristSpot
+import br.edu.uea.passanorte.ui.viewmodels.HomeViewModel
+import coil.compose.AsyncImage
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
@@ -84,7 +92,9 @@ private val CardOverlay = Color(0xB30B1C30)
 private val ProfileRing = Color(0xFFD3E4FE)
 
 private data class Ponto(
-    val imageRes: Int,
+    val spotId: String = "",
+    val imageRes: Int? = null,
+    val imageUrl: String? = null,
     val categoria: String,
     val carimbo: String,
     val carimboBg: Color,
@@ -177,10 +187,38 @@ private val pontos = listOf(
     )
 )
 
+private fun TouristSpot.toPonto(distancia: String?): Ponto = Ponto(
+    spotId = id,
+    imageRes = R.drawable.ponto_teatro,
+    imageUrl = imageUrl,
+    categoria = categories.firstOrNull()?.name ?: "Ponto Turístico",
+    carimbo = "Vale Carimbo",
+    carimboBg = Orange,
+    carimboText = OrangeDarkText,
+    distancia = distancia ?: "Toque para explorar",
+    nota = "",
+    avaliacoes = "",
+    nome = name,
+    status = if (status == "open") "Aberto agora" else "Temporariamente fechado",
+    statusBg = if (status == "open") Mint.copy(alpha = 0.3f) else Color(0xFFFFDAD6),
+    statusDot = if (status == "open") GreenPrimary else Color(0xFFBA1A1A),
+    statusText = if (status == "open") GreenPrimary else Color(0xFF93000A),
+    descricao = description,
+    rodape = categories.joinToString(" • ") { it.name }.ifEmpty { "Ponto turístico de Manaus" },
+    rodapeIcon = Icons.Rounded.Explore
+)
+
 @Composable
 fun HomeScreen(navController: NavHostController) {
+    val viewModel: HomeViewModel = viewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     var filtroSelecionado by rememberSaveable { mutableStateOf(0) }
-    val filtros = listOf("Todos", "Natureza & Rios", "Cultura & Museus", "Gastronomia Regional", "Abertos agora")
+    val categoryIds = listOf<String?>(null) + state.categories.map { it.id }
+    val filtros = listOf("Todos") + state.categories.map { it.name }
+    if (filtroSelecionado > filtros.lastIndex) filtroSelecionado = 0
 
     Box(
         modifier = Modifier
@@ -193,18 +231,31 @@ fun HomeScreen(navController: NavHostController) {
                 .verticalScroll(rememberScrollState())
                 .padding(top = 88.dp, bottom = 120.dp)
         ) {
-            TrackerWidget()
+            TrackerWidget(state.stampCount, state.balance?.balance ?: 0)
             Spacer(Modifier.height(16.dp))
-            SearchBar()
-            FilterChips(filtros, filtroSelecionado) { filtroSelecionado = it }
-            EventCard()
+            SearchBar(state.query) { viewModel.onQueryChange(it) }
+            FilterChips(filtros, filtroSelecionado) {
+                filtroSelecionado = it
+                viewModel.onSelectCategory(categoryIds.getOrNull(it))
+            }
+            EventCard(state.events.firstOrNull())
             SectionHeader()
+            val homeError = state.errorMessage
+            if (homeError != null && state.spots.isEmpty()) {
+                Text(
+                    text = homeError,
+                    fontSize = 13.sp,
+                    color = Color(0xFF93000A),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                pontos.forEach { ponto ->
-                    PontoCard(ponto) { navController.navigate(Routes.DETALHE) }
+                state.spots.map { it.toPonto(state.distances[it.id]) }.forEach { ponto ->
+                    PontoCard(ponto) { navController.navigate(Routes.detalhe(ponto.spotId)) }
                 }
             }
             TipCard()
@@ -302,7 +353,9 @@ private fun Header(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TrackerWidget() {
+private fun TrackerWidget(carimbos: Int = 0, saldo: Long = 0) {
+    val total = 12
+    val progresso = (carimbos.coerceAtLeast(0) / total.toFloat()).coerceIn(0f, 1f)
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -372,7 +425,7 @@ private fun TrackerWidget() {
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "4",
+                            text = carimbos.toString(),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 20.sp,
@@ -380,7 +433,7 @@ private fun TrackerWidget() {
                             color = GreenPrimary
                         )
                         Text(
-                            text = "/12",
+                            text = "/$total",
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             letterSpacing = 0.5.sp,
@@ -407,7 +460,7 @@ private fun TrackerWidget() {
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.3f)
+                            .fillMaxWidth(progresso)
                             .height(10.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
@@ -422,14 +475,14 @@ private fun TrackerWidget() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Próxima recompensa: Selo de Ouro",
+                        text = "Saldo: $saldo guaranás",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.5.sp,
                         color = BodyText
                     )
                     Text(
-                        text = "Faltam 8 selos",
+                        text = "Faltam ${(total - carimbos).coerceAtLeast(0)} selos",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.5.sp,
@@ -442,7 +495,7 @@ private fun TrackerWidget() {
 }
 
 @Composable
-private fun SearchBar() {
+private fun SearchBar(value: String, onQueryChange: (String) -> Unit) {
     Surface(
         shape = RoundedCornerShape(50),
         color = LogoRing,
@@ -463,13 +516,30 @@ private fun SearchBar() {
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = "Buscar pontos turísticos, rotas, eventos...",
-                fontSize = 14.sp,
-                letterSpacing = 0.25.sp,
-                color = BodyText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            BasicTextField(
+                value = value,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 14.sp,
+                    letterSpacing = 0.25.sp,
+                    color = BodyText
+                ),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = "Buscar pontos turísticos, rotas, eventos...",
+                                fontSize = 14.sp,
+                                letterSpacing = 0.25.sp,
+                                color = BodyText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        inner()
+                    }
+                },
                 modifier = Modifier.weight(1f)
             )
             Surface(
@@ -545,7 +615,7 @@ private fun FilterChips(
 }
 
 @Composable
-private fun EventCard() {
+private fun EventCard(evento: EventOut?) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -559,7 +629,7 @@ private fun EventCard() {
         // Image blended over the navy base (Figma: mix-blend luminosity, opacity 40%)
         Image(
             painter = painterResource(R.drawable.evento_festival),
-            contentDescription = "Festival do Tacacá",
+            contentDescription = evento?.title ?: "Eventos",
             contentScale = ContentScale.Crop,
             alpha = 0.4f,
             colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
@@ -603,7 +673,7 @@ private fun EventCard() {
                                 .background(AppBackground)
                         )
                         Text(
-                            text = "EVENTO HOJE • 18H",
+                            text = evento?.let { "PRÓXIMO EVENTO • ${formatEventDay(it)}" } ?: "EVENTOS",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.55.sp,
@@ -627,7 +697,7 @@ private fun EventCard() {
             }
             Column {
                 Text(
-                    text = "Festival do Tacacá da Amazônia",
+                    text = evento?.title ?: "Nenhum evento programado ainda",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 28.sp,
@@ -635,7 +705,7 @@ private fun EventCard() {
                     color = AppBackground
                 )
                 Text(
-                    text = "Música ao vivo, danças folclóricas e barracas…",
+                    text = evento?.description ?: "Acompanhe a agenda cultural da cidade aqui.",
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     letterSpacing = 0.25.sp,
@@ -760,12 +830,21 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                     .fillMaxWidth()
                     .height(192.dp)
             ) {
-                Image(
-                    painter = painterResource(ponto.imageRes),
-                    contentDescription = ponto.nome,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (ponto.imageUrl != null) {
+                    AsyncImage(
+                        model = ponto.imageUrl,
+                        contentDescription = ponto.nome,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(ponto.imageRes ?: R.drawable.ponto_teatro),
+                        contentDescription = ponto.nome,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1065,4 +1144,17 @@ private fun TipCard() {
             }
         }
     }
+}
+private fun formatEventDay(evento: EventOut): String = try {
+    val startsAt = evento.startsAt ?: evento.occursAt ?: return "AGENDADO"
+    val parsed = java.time.OffsetDateTime.parse(startsAt)
+    val now = java.time.LocalDate.now(java.time.ZoneId.of("America/Manaus"))
+    val day = parsed.toLocalDate()
+    if (day == now) {
+        "HOJE • %02dH".format(parsed.toLocalTime().hour)
+    } else {
+        day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")).uppercase()
+    }
+} catch (_: Exception) {
+    "AGENDADO"
 }

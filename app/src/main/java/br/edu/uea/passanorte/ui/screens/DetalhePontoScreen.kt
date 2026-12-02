@@ -1,6 +1,5 @@
 package br.edu.uea.passanorte.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Approval
-import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -32,11 +30,12 @@ import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,76 +51,174 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
+import br.edu.uea.passanorte.data.EventOut
+import br.edu.uea.passanorte.data.ScheduleWindow
+import br.edu.uea.passanorte.data.TouristSpotDetail
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
-import br.edu.uea.passanorte.ui.theme.CompassBrown
 import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
-import br.edu.uea.passanorte.ui.theme.LogoRing
 import br.edu.uea.passanorte.ui.theme.MutedText
 import br.edu.uea.passanorte.ui.theme.NavyText
+import br.edu.uea.passanorte.ui.viewmodels.SpotDetailViewModel
+import coil.compose.AsyncImage
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val Orange = Color(0xFFFE932C)
 private val OrangeDarkText = Color(0xFF663500)
 private val BlueLink = Color(0xFF006194)
 private val MintSoft = Color(0x4D68DBA9)
 private val MintSoft30 = Color(0x4D68DBA9)
+private val ErrorRed = Color(0xFF93000A)
+
+private val DIAS_SEMANA = listOf(
+    "Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
+    "Quinta-feira", "Sexta-feira", "Sábado"
+)
+
+private val HERO_FALLBACK = R.drawable.detalhe_hero
+
+private fun formatarData(iso: String?): String? {
+    if (iso.isNullOrEmpty()) return null
+    val clean = iso.removeSuffix("Z").substringBefore('.')
+    return try {
+        LocalDateTime.parse(clean)
+            .format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun formatarPreco(valor: Double?): String = when {
+    valor == null || valor <= 0.0 -> "Entrada gratuita"
+    else -> "Ingresso: " + String.format(Locale("pt", "BR"), "R$ %,.2f", valor)
+}
+
+private fun janelaTexto(j: ScheduleWindow): String = when {
+    j.allDay -> "Aberto 24h"
+    j.opensAt != null && j.closesAt != null -> "${j.opensAt} às ${j.closesAt}"
+    else -> "Fechado"
+}
 
 @Composable
-fun DetalhePontoScreen(navController: NavHostController) {
+fun DetalhePontoScreen(navController: NavHostController, spotId: String?) {
+    if (spotId == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AppBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Ponto turístico não encontrado.",
+                fontSize = 13.sp,
+                color = ErrorRed,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+        return
+    }
+
+    val viewModel: SpotDetailViewModel = viewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(spotId) { viewModel.load(spotId) }
+
     var favoritado by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppBackground)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
-            HeroSection(
-                favoritado = favoritado,
-                onToggleFavorito = { favoritado = !favoritado },
-                onBack = { navController.popBackStack() }
-            )
-            TitleBlock()
-            CheckinCard { navController.navigate(Routes.CHECKIN) }
-            HorariosCard()
-            ComoChegarSection()
-            HistoriaSection()
-            RotaOficialCard()
-            EventosSection()
-            GaleriaSection()
-            Spacer(Modifier.height(16.dp))
-        }
-        PassaNorteBottomBar(currentRoute = Routes.DETALHE) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+    when {
+        state.loading && state.spot == null ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppBackground),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        state.spot == null ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppBackground),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = state.errorMessage ?: "Não foi possível carregar este ponto.",
+                    fontSize = 13.sp,
+                    color = ErrorRed,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        else -> {
+            val spot = state.spot ?: return
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppBackground)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    HeroSection(
+                        spot = spot,
+                        visited = state.visited,
+                        favoritado = favoritado,
+                        onToggleFavorito = { favoritado = !favoritado },
+                        onBack = { navController.popBackStack() }
+                    )
+                    TitleBlock(spot)
+                    CheckinCard { navController.navigate(Routes.checkin(spot.id)) }
+                    HorariosCard(spot)
+                    ComoChegarSection()
+                    HistoriaSection(spot.description)
+                    EventosSection(spot.events)
+                    Spacer(Modifier.height(16.dp))
+                }
+                PassaNorteBottomBar(currentRoute = Routes.DETALHE) { route ->
+                    navController.navigate(route) {
+                        popUpTo(Routes.HOME) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HeroSection(favoritado: Boolean, onToggleFavorito: () -> Unit, onBack: () -> Unit) {
+private fun HeroSection(
+    spot: TouristSpotDetail,
+    visited: Boolean,
+    favoritado: Boolean,
+    onToggleFavorito: () -> Unit,
+    onBack: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(300.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.detalhe_hero),
-            contentDescription = "Teatro Amazonas",
+        AsyncImage(
+            model = spot.imageUrl,
+            contentDescription = spot.name,
             contentScale = ContentScale.Crop,
+            error = painterResource(HERO_FALLBACK),
+            fallback = painterResource(HERO_FALLBACK),
             modifier = Modifier.fillMaxSize()
         )
         Box(
@@ -201,22 +298,24 @@ private fun HeroSection(favoritado: Boolean, onToggleFavorito: () -> Unit, onBac
                 .padding(16.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xE6F8F9FF)
-                ) {
-                    Text(
-                        text = "Patrimônio Histórico & Cultural",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 16.sp,
-                        color = NavyText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                spot.categories.take(1).forEach { categoria ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xE6F8F9FF)
+                    ) {
+                        Text(
+                            text = categoria.name,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 16.sp,
+                            color = NavyText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Orange,
+                    color = if (visited) GreenPrimary else Orange,
                     shadowElevation = 1.dp
                 ) {
                     Row(
@@ -226,49 +325,16 @@ private fun HeroSection(favoritado: Boolean, onToggleFavorito: () -> Unit, onBac
                         Icon(
                             Icons.Rounded.Approval,
                             contentDescription = null,
-                            tint = OrangeDarkText,
+                            tint = if (visited) Color(0xFF002114) else OrangeDarkText,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Carimbo de Ouro • +150 Pontos",
+                            text = if (visited) "Carimbo coletado ✓" else "Vale Carimbo",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 16.sp,
-                            color = OrangeDarkText
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xB30B1C30)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "4.9",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Icon(
-                            Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFFFC846),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "(1.420)",
-                            fontSize = 11.sp,
-                            color = Color.White
+                            color = if (visited) Color(0xFF002114) else OrangeDarkText
                         )
                     }
                 }
@@ -278,14 +344,14 @@ private fun HeroSection(favoritado: Boolean, onToggleFavorito: () -> Unit, onBac
 }
 
 @Composable
-private fun TitleBlock() {
+private fun TitleBlock(spot: TouristSpotDetail) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
-            text = "Teatro Amazonas",
+            text = spot.name,
             fontSize = 22.sp,
             lineHeight = 28.sp,
             fontWeight = FontWeight.Bold,
@@ -293,13 +359,15 @@ private fun TitleBlock() {
             color = NavyText
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            text = "Largo de São Sebastião, Centro • Manaus, AM",
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.5.sp,
-            color = BodyText
-        )
+        if (spot.address != null) {
+            Text(
+                text = spot.address,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.5.sp,
+                color = BodyText
+            )
+        }
     }
 }
 
@@ -347,7 +415,7 @@ private fun CheckinCard(onCheckin: () -> Unit) {
                             color = NavyText
                         )
                         Text(
-                            text = "Aproxime-se a menos de 100m",
+                            text = "Aproxime-se para validar sua presença",
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             letterSpacing = 0.5.sp,
@@ -402,7 +470,8 @@ private fun CheckinCard(onCheckin: () -> Unit) {
 }
 
 @Composable
-private fun HorariosCard() {
+private fun HorariosCard(spot: TouristSpotDetail) {
+    val aberto = spot.status == "open"
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -426,69 +495,77 @@ private fun HorariosCard() {
                             Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(GreenPrimary.copy(alpha = 0.25f))
+                                .background(
+                                    (if (aberto) GreenPrimary else MutedText).copy(alpha = 0.25f)
+                                )
                         )
                         Box(
                             Modifier
                                 .size(8.dp)
                                 .align(Alignment.Center)
                                 .clip(CircleShape)
-                                .background(GreenPrimary)
+                                .background(if (aberto) GreenPrimary else MutedText)
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Aberto Agora",
+                        text = if (aberto) "Aberto agora" else "Fechado",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
                         letterSpacing = 0.15.sp,
-                        color = GreenPrimary
+                        color = if (aberto) GreenPrimary else MutedText
                     )
                 }
-                Text(
-                    text = "Terça a Sábado: 09h às 17h",
-                    fontSize = 12.sp,
-                    letterSpacing = 0.5.sp,
-                    color = BodyText
-                )
             }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = FieldBlue
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (spot.schedule.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = FieldBlue
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = NavyText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Próxima Visita Guiada",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 20.sp,
-                            letterSpacing = 0.5.sp,
-                            color = NavyText
-                        )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    ) {
+                        spot.schedule
+                            .sortedBy { it.dayOfWeek % 7 }
+                            .forEach { janela ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            tint = NavyText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = DIAS_SEMANA.getOrNull(
+                                                janela.dayOfWeek % 7
+                                            ) ?: "",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            lineHeight = 20.sp,
+                                            letterSpacing = 0.5.sp,
+                                            color = NavyText
+                                        )
+                                    }
+                                    Text(
+                                        text = janelaTexto(janela),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 20.sp,
+                                        letterSpacing = 0.5.sp,
+                                        color = BlueLink
+                                    )
+                                }
+                            }
                     }
-                    Text(
-                        text = "Hoje às 14:30",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 20.sp,
-                        letterSpacing = 0.5.sp,
-                        color = BlueLink
-                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -615,7 +692,7 @@ private fun TransportCard(
 }
 
 @Composable
-private fun HistoriaSection() {
+private fun HistoriaSection(descricao: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -640,101 +717,16 @@ private fun HistoriaSection() {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Inaugurado em 1896 durante o fausto do Ciclo da Borracha, o Teatro Amazonas é o símbolo máximo da Belle Époque amazônica. Com cúpula…",
+            text = descricao,
             fontSize = 12.sp,
             lineHeight = 16.sp,
             color = BodyText
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Ler mais",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.5.sp,
-            color = GreenPrimary,
-            modifier = Modifier.clickable { }
-        )
     }
 }
 
 @Composable
-private fun RotaOficialCard() {
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = FieldBlue,
-        shadowElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Rounded.Approval,
-                        contentDescription = null,
-                        tint = GreenPrimary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "PARTE DA ROTA OFICIAL",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.275.sp,
-                        color = GreenPrimary
-                    )
-                }
-                Text(
-                    text = "Ponto 1 de 4",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 16.sp,
-                    color = NavyText
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Coração Histórico de Manaus",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 24.sp,
-                letterSpacing = 0.15.sp,
-                color = NavyText
-            )
-            Text(
-                text = "Visite o Teatro, Palácio Rio Negro, Mercado Municipal e Porto Flutuante para concluir a insígnia.",
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = BodyText
-            )
-            Spacer(Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFFD3E4FE))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.25f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(GreenPrimary)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EventosSection() {
+private fun EventosSection(eventos: List<EventOut>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -763,61 +755,24 @@ private fun EventosSection() {
                     color = NavyText
                 )
             }
-            Text(
-                text = "Ver todos",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-                color = GreenPrimary,
-                modifier = Modifier.clickable { }
-            )
         }
-        EventoDetalheCard(
-            categoria = "MÚSICA CLÁSSICA",
-            categoriaColor = CompassBrown,
-            titulo = "Ópera Carmen - Amazonas Filarmônica",
-            quando = "Amanhã, 20h00 • Classificação 12 anos",
-            preco = "R$ 40,00",
-            precoBg = MintSoft,
-            precoColor = Color(0xFF002114),
-            rodape = "Meia-entrada: R$ 20,00",
-            botao = "Garantir Ingresso",
-            botaoBg = BlueLink,
-            botaoTextColor = Color.White,
-            botaoIcon = { Icon(Icons.Rounded.ConfirmationNumber, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
-        )
-        EventoDetalheCard(
-            categoria = "EXPERIÊNCIA NOTURNA",
-            categoriaColor = GreenPrimary,
-            titulo = "Visita Noturna Guiada das Lendas",
-            quando = "Sexta-feira, 19h30 • Vagas Limitadas",
-            preco = "Gratuito",
-            precoBg = Color(0xFFFFDCC3),
-            precoColor = Color(0xFF2F1500),
-            rodape = "Lotação máx: 45 pessoas",
-            botao = "Reservar Vaga",
-            botaoBg = DividerBlue,
-            botaoTextColor = NavyText,
-            botaoIcon = { Icon(Icons.Rounded.Schedule, null, tint = NavyText, modifier = Modifier.size(12.dp)) }
-        )
+        if (eventos.isEmpty()) {
+            Text(
+                text = "Nenhum evento programado",
+                fontSize = 12.sp,
+                letterSpacing = 0.5.sp,
+                color = BodyText
+            )
+        } else {
+            eventos.forEach { evento -> EventoDetalheCard(evento) }
+        }
     }
 }
 
 @Composable
-private fun EventoDetalheCard(
-    categoria: String,
-    categoriaColor: Color,
-    titulo: String,
-    quando: String,
-    preco: String,
-    precoBg: Color,
-    precoColor: Color,
-    rodape: String,
-    botao: String,
-    botaoBg: Color,
-    botaoTextColor: Color,
-    botaoIcon: @Composable () -> Unit
-) {
+private fun EventoDetalheCard(evento: EventOut) {
+    val quando = formatarData(evento.startsAt ?: evento.occursAt)
+    val gratuito = evento.ticketPrice == null || evento.ticketPrice <= 0.0
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -833,141 +788,51 @@ private fun EventoDetalheCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = categoria,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.55.sp,
-                        color = categoriaColor
-                    )
-                    Text(
-                        text = titulo,
+                        text = evento.title ?: "Evento",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
                         color = NavyText
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = BodyText,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = quando,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = BodyText
-                        )
+                    if (quando != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = BodyText,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = quando,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = BodyText
+                            )
+                        }
                     }
                 }
-                Surface(shape = RoundedCornerShape(50), color = precoBg) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (gratuito) Color(0xFFFFDCC3) else MintSoft
+                ) {
                     Text(
-                        text = preco,
+                        text = formatarPreco(evento.ticketPrice),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 16.sp,
-                        color = precoColor,
+                        color = if (gratuito) Color(0xFF2F1500) else Color(0xFF002114),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = rodape,
-                    fontSize = 11.sp,
-                    letterSpacing = 0.5.sp,
-                    color = BodyText
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = botaoBg,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.clickable { }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .height(36.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        botaoIcon()
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = botao,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 16.sp,
-                            color = botaoTextColor
-                        )
-                    }
-                }
-            }
+            Text(
+                text = evento.description,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                color = BodyText
+            )
         }
-    }
-}
-
-@Composable
-private fun GaleriaSection() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
-        Text(
-            text = "Galeria de Registros",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 24.sp,
-            letterSpacing = 0.15.sp,
-            color = NavyText
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GaleriaItem(R.drawable.galeria_salao, "Salão Nobre", Modifier.weight(1f))
-            GaleriaItem(R.drawable.galeria_cupula, "Cúpula Vitrificada", Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun GaleriaItem(imageRes: Int, label: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .height(120.dp)
-            .clip(RoundedCornerShape(20.dp))
-    ) {
-        Image(
-            painter = painterResource(imageRes),
-            contentDescription = label,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.5f to Color.Transparent,
-                        1f to Color(0xB30B1C30)
-                    )
-                )
-        )
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(10.dp)
-        )
     }
 }

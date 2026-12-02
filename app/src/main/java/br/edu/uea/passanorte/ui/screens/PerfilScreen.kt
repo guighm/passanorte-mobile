@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -41,10 +42,14 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,14 +59,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
+import br.edu.uea.passanorte.data.CategoryOut
+import br.edu.uea.passanorte.data.MeResponse
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
@@ -72,15 +82,33 @@ import br.edu.uea.passanorte.ui.theme.GreenPrimary
 import br.edu.uea.passanorte.ui.theme.LogoRing
 import br.edu.uea.passanorte.ui.theme.MutedText
 import br.edu.uea.passanorte.ui.theme.NavyText
+import br.edu.uea.passanorte.ui.viewmodels.AuthViewModel
+import br.edu.uea.passanorte.ui.viewmodels.PerfilViewModel
 
 private val OnlineGreen = Color(0xFF00855D)
+private val ErrorRed = Color(0xFFB3261E)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PerfilScreen(navController: NavHostController) {
+    val viewModel: PerfilViewModel = viewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val authViewModel: AuthViewModel = viewModel()
+
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     var notificacoes by rememberSaveable { mutableStateOf(true) }
     var modoOffline by rememberSaveable { mutableStateOf(true) }
     var exibirSelos by rememberSaveable { mutableStateOf(false) }
+
+    // Campos editáveis, inicializados a partir da resposta real de /me.
+    // A API não expõe telefone em /me (PII), por isso o campo começa vazio.
+    var nomeCompleto by rememberSaveable(state.user?.name, state.user?.surname) {
+        mutableStateOf(
+            state.user?.let { "${it.name} ${it.surname}".trim() } ?: ""
+        )
+    }
+    var telefone by rememberSaveable(state.user?.id) { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -92,29 +120,59 @@ fun PerfilScreen(navController: NavHostController) {
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            Header()
-            ProfileCard()
-            ConquistasSection()
-            DadosCadastraisCard()
-            InteressesCard()
-            PreferenciasCard(
-                notificacoes = notificacoes,
-                onNotificacoesChange = { notificacoes = it },
-                modoOffline = modoOffline,
-                onModoOfflineChange = { modoOffline = it },
-                exibirSelos = exibirSelos,
-                onExibirSelosChange = { exibirSelos = it }
-            )
+            if (state.loading && state.user == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = GreenPrimary)
+                }
+            } else {
+                Header()
+                ProfileCard(user = state.user, saldo = state.balance)
+                ConquistasSection(
+                    stamps = state.stamps,
+                    routesCompleted = state.routesCompleted,
+                    balance = state.balance
+                )
+                DadosCadastraisCard(
+                    user = state.user,
+                    nomeCompleto = nomeCompleto,
+                    onNomeCompletoChange = { nomeCompleto = it },
+                    telefone = telefone,
+                    onTelefoneChange = { telefone = it }
+                )
+                InteressesCard(
+                    categories = state.availableCategories,
+                    interesses = state.interests,
+                    onToggleInteresse = viewModel::toggleInterest
+                )
+                PreferenciasCard(
+                    notificacoes = notificacoes,
+                    onNotificacoesChange = { notificacoes = it },
+                    modoOffline = modoOffline,
+                    onModoOfflineChange = { modoOffline = it },
+                    exibirSelos = exibirSelos,
+                    onExibirSelosChange = { exibirSelos = it }
+                )
+            }
             Spacer(Modifier.height(32.dp))
             Surface(
                 shape = RoundedCornerShape(50),
-                color = GreenPrimary,
+                color = if (state.saving) GreenPrimary.copy(alpha = 0.6f) else GreenPrimary,
                 shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .height(48.dp)
-                    .clickable { },
+                    .clickable {
+                        val partes = nomeCompleto.trim().split(" ", limit = 2)
+                        val name = partes.getOrNull(0)?.takeIf { it.isNotBlank() }
+                        val surname = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
+                        viewModel.save(name, surname, telefone.trim().takeIf { it.isNotBlank() })
+                    },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +184,7 @@ fun PerfilScreen(navController: NavHostController) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Salvar Perfil e Preferências",
+                        text = if (state.saving) "Salvando..." else "Salvar Perfil e Preferências",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
@@ -135,6 +193,46 @@ fun PerfilScreen(navController: NavHostController) {
                     )
                 }
             }
+            }
+            state.savedMessage?.let { mensagem ->
+                Text(
+                    text = mensagem,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = GreenPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+            state.errorMessage?.let { erro ->
+                Text(
+                    text = erro,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = ErrorRed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = {
+                    authViewModel.logout {
+                        navController.navigate(Routes.LOGIN) { popUpTo(0) }
+                    }
+                }) {
+                    Text(
+                        text = "Sair do passaporte",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.25.sp,
+                        color = CompassBrown
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -219,7 +317,7 @@ private fun Header() {
 }
 
 @Composable
-private fun ProfileCard() {
+private fun ProfileCard(user: MeResponse?, saldo: Long) {
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -291,12 +389,20 @@ private fun ProfileCard() {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Marina Duarte",
+                    text = user?.let { "${it.name} ${it.surname}".trim() } ?: "Explorador(a)",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 32.sp,
                     color = NavyText
                 )
+                user?.email?.let { email ->
+                    Text(
+                        text = email,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.25.sp,
+                        color = MutedText
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -314,7 +420,7 @@ private fun ProfileCard() {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Exploradora Curiosa • Nível 3",
+                            text = "Explorador(a) • Saldo: $saldo guaranás",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 16.sp,
@@ -364,7 +470,7 @@ private fun ProfileCard() {
                                 color = BodyText
                             )
                             Text(
-                                text = "#BR-92841-AM",
+                                text = user?.id?.let { "#${it.take(8).uppercase()}" } ?: "#--------",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 lineHeight = 24.sp,
@@ -405,7 +511,7 @@ private fun ProfileCard() {
 }
 
 @Composable
-private fun ConquistasSection() {
+private fun ConquistasSection(stamps: Int, routesCompleted: Int, balance: Long) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -443,22 +549,22 @@ private fun ConquistasSection() {
             ConquistaCard(
                 icone = { Icon(Icons.Rounded.Approval, contentDescription = null, tint = CompassBrown, modifier = Modifier.size(19.dp)) },
                 iconeBg = CompassBrown.copy(alpha = 0.1f),
-                valor = "08",
+                valor = stamps.toString(),
                 label = "Carimbos\nColetados",
                 modifier = Modifier.weight(1f)
             )
             ConquistaCard(
                 icone = { Icon(Icons.Rounded.Route, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp)) },
                 iconeBg = GreenPrimary.copy(alpha = 0.1f),
-                valor = "03",
+                valor = routesCompleted.toString(),
                 label = "Rotas Concluídas",
                 modifier = Modifier.weight(1f)
             )
             ConquistaCard(
                 icone = { Icon(Icons.Rounded.Redeem, contentDescription = null, tint = Color(0xFF006194), modifier = Modifier.size(20.dp)) },
                 iconeBg = Color(0x1A006194),
-                valor = "01",
-                label = "Brinde\nResgatado",
+                valor = balance.toString(),
+                label = "Guaranás\nem Saldo",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -517,7 +623,13 @@ private fun ConquistaCard(
 }
 
 @Composable
-private fun DadosCadastraisCard() {
+private fun DadosCadastraisCard(
+    user: MeResponse?,
+    nomeCompleto: String,
+    onNomeCompletoChange: (String) -> Unit,
+    telefone: String,
+    onTelefoneChange: (String) -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -563,16 +675,32 @@ private fun DadosCadastraisCard() {
             }
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabeledIconField("Nome Completo", "Marina Duarte", Icons.Rounded.Person)
-                LabeledIconField("E-mail", "marina.duarte@email.com", Icons.Rounded.Email)
-                LabeledIconField("Telefone WhatsApp", "(92) 98452-1100", Icons.Rounded.Phone)
+                EditableLabeledIconField(
+                    label = "Nome Completo",
+                    valor = nomeCompleto,
+                    onValorChange = onNomeCompletoChange,
+                    icone = Icons.Rounded.Person
+                )
+                LabeledIconField("E-mail", user?.email ?: "", Icons.Rounded.Email)
+                EditableLabeledIconField(
+                    label = "Telefone WhatsApp",
+                    valor = telefone,
+                    onValorChange = onTelefoneChange,
+                    icone = Icons.Rounded.Phone,
+                    placeholder = "Não informado — salve no perfil para atualizar"
+                )
                 LabeledIconField(
                     "CPF / Documento",
-                    "042.***.***-89",
+                    "Não exibido por privacidade",
                     Icons.Rounded.Badge,
                     bloqueado = true
                 )
-                LabeledIconField("País de Residência", "Brasil 🇧🇷", Icons.Rounded.Public)
+                LabeledIconField(
+                    "País de Residência",
+                    user?.countryOfOrigin?.takeIf { it.isNotBlank() } ?: "—",
+                    Icons.Rounded.Public,
+                    bloqueado = true
+                )
             }
         }
     }
@@ -624,9 +752,75 @@ private fun LabeledIconField(
     }
 }
 
+@Composable
+private fun EditableLabeledIconField(
+    label: String,
+    valor: String,
+    onValorChange: (String) -> Unit,
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    placeholder: String? = null
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 16.sp,
+            letterSpacing = 0.5.sp,
+            color = BodyText,
+            modifier = Modifier.padding(start = 4.dp, bottom = 5.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = FieldBlue
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    icone,
+                    contentDescription = null,
+                    tint = MutedText,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Box {
+                    if (valor.isEmpty() && placeholder != null) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 14.sp,
+                            letterSpacing = 0.25.sp,
+                            color = MutedText
+                        )
+                    }
+                    BasicTextField(
+                        value = valor,
+                        onValueChange = onValorChange,
+                        singleLine = true,
+                        textStyle = LocalTextStyle.current.copy(
+                            fontSize = 14.sp,
+                            letterSpacing = 0.25.sp,
+                            color = NavyText
+                        ),
+                        cursorBrush = SolidColor(GreenPrimary)
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InteressesCard() {
+private fun InteressesCard(
+    categories: List<CategoryOut>,
+    interesses: Set<String>,
+    onToggleInteresse: (String) -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -665,21 +859,20 @@ private fun InteressesCard() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    "🌿 Ecoturismo & Floresta",
-                    "🏛️ Patrimônio Histórico",
-                    "🍲 Culinária Amazônica",
-                    "🛶 Passeios Fluviais"
-                ).forEach { interesse ->
-                    InteresseChip(texto = interesse, selecionado = true)
+                if (categories.isEmpty()) {
+                    Text(
+                        text = "Carregando categorias disponíveis...",
+                        fontSize = 12.sp,
+                        letterSpacing = 0.25.sp,
+                        color = MutedText
+                    )
                 }
-                listOf(
-                    "🎭 Festivais Folclóricos",
-                    "🏺 Artesanato Indígena",
-                    "🌙 Vida Noturna",
-                    "📸 Fotografia de Natureza"
-                ).forEach { interesse ->
-                    InteresseChip(texto = interesse, selecionado = false)
+                categories.forEach { categoria ->
+                    InteresseChip(
+                        texto = categoria.name,
+                        selecionado = categoria.id in interesses,
+                        onClick = { onToggleInteresse(categoria.id) }
+                    )
                 }
             }
         }
@@ -687,13 +880,13 @@ private fun InteressesCard() {
 }
 
 @Composable
-private fun InteresseChip(texto: String, selecionado: Boolean) {
+private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(50),
         color = if (selecionado) GreenPrimary else LogoRing,
         modifier = Modifier
             .height(36.dp)
-            .clickable { }
+            .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
