@@ -34,9 +34,42 @@ app/src/main/java/br/edu/uea/passanorte/
 │   └── theme/               # Color, Type, Theme (paleta verde/mint amazônica)
 ```
 
-As rotas de navegação estão centralizadas em `Routes` (`MainActivity.kt`), com destinos: `login`, `cadastro`, `home`, `detalhe`, `minhas_rotas`, `guia_ia`, `perfil`, `conclusao_rota` e `checkin`.
+As rotas de navegação estão centralizadas em `Routes` (`MainActivity.kt`), com destinos: `login`, `cadastro`, `home`, `detalhe/{spotId}`, `minhas_rotas`, `guia_ia`, `perfil`, `conclusao_rota/{routeId}` e `checkin/{spotId}`.
 
-> **Nota:** atualmente o app é um protótipo de UI — as telas são estáticas (sem backend, persistência ou integrações reais).
+## 🔗 Integração com o backend
+
+O app consome a stack passanorte-backend pela edge Kong: **Retrofit + OkHttp + kotlinx-serialization** (`data/`), sessão JWT persistida em **DataStore** (`data/TokenStore.kt`) com refresh serializado no `SessionInterceptor` (rotação única por família; replay revoga tudo no backend). ViewModels em `ui/viewmodels/` alimentam cada tela via `StateFlow`.
+
+| Tela | Endpoints |
+|---|---|
+| Login / Cadastro | `POST /api/v1/tourists`, `POST /api/v1/session` (+ refresh/logout) |
+| Home | `GET /tourist-spots` (busca, categoria, lat/lng), `/categories`, `/events`, `GET /me/balance`, `/visits`, `/enrollments` |
+| Detalhe do Ponto | `GET /tourist-spots/{id}` (horários, eventos, raio de check-in) + `GET /visits/{spotId}` |
+| Check-in | `POST /visits` com GPS real (`GpsLocator`, LocationManager); rejeição de geofence tratada inline |
+| Minhas Rotas | `GET /routes` × `GET /enrollments` (progresso + inscrição) |
+| Conclusão de Rota | `GET /routes/{id}` + `/enrollments/{id}` + `/me/balance` (créditos de guaranás) |
+| Perfil | `GET/PATCH /me`, `GET/PUT /me/interests`, logout `DELETE /session` |
+| Guia IA | `POST /conversations`, `POST /conversations/{id}/messages` (RAG síncrono) |
+
+### Configuração da edge
+
+- Base URL default: `https://localhost:8443` com o cert dev (CN=localhost). No emulador, use `adb reverse tcp:8443 tcp:8443` para mapear o localhost do emulador ao do host (ou `-PapiBaseUrl=https://10.0.2.2:8443` + cert com SAN compatível).
+- O certificado dev self-assinado do Kong (`edge.crt` do backend) é confiável via `res/xml/network_security_config.xml` (`res/raw/edge_dev.crt`). Para release, remova essa âncora e use a CA pública da edge.
+- Permissões: `INTERNET` + localização fina/coarse (pedida no fluxo de check-in).
+
+### Gaps do backend (refletidos honestamente na UI)
+
+- `/me/coupons` e emissão de códigos de resgate pós-conclusão **não existem** — a tela de conclusão mostra créditos de guaranás, sem voucher/QR fake.
+- Insights (`/dashboard`) é painel administrativo — estatísticas do perfil derivam de `/visits` + `/enrollments` + `/me/balance`.
+- O chatbot roda atrás do profile `chatbot` do Compose: `docker compose --profile chatbot up -d chatbot` (e restart do Kong se ele subiu depois).
+
+## ▶️ Rodar
+
+1. Suba o backend (backend README): `docker compose up -d --wait` + profile do chatbot se quiser o Guia IA.
+2. Gere um usuário no Swagger (`https://localhost:8443/docs/auth`) ou cadastre pelo app.
+3. No Android Studio/CLI: `./gradlew installDebug` com um emulador apontando para `10.0.2.2`.
+
+> Antes as telas eram um protótipo de UI estática; agora os dados vêm dos serviços (ver tabela acima).
 
 ## 🚀 Como rodar
 

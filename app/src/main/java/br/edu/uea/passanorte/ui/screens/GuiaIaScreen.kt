@@ -8,10 +8,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,41 +19,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsBoat
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,6 +66,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
@@ -81,43 +77,62 @@ import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
 import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
-import br.edu.uea.passanorte.ui.theme.GreenDeep
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
 import br.edu.uea.passanorte.ui.theme.LogoRing
-import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.NavyText
+import br.edu.uea.passanorte.ui.viewmodels.ChatMessage
+import br.edu.uea.passanorte.ui.viewmodels.ChatViewModel
 
 private val OnlineGreen = Color(0xFF00855D)
 private val Orange = Color(0xFFFE932C)
-private val TimelineLine = Color(0xFFDCE9FF)
 private val ChatDivider = Color(0xFFD3E4FE)
-private val TopEscolhaBg = Color(0xFFFFDCC3)
-private val TopEscolhaText = Color(0xFF2F1500)
 private val GreenTint = GreenPrimary.copy(alpha = 0.1f)
 private val TimeText = BodyText.copy(alpha = 0.7f)
-private val DividerText = BodyText.copy(alpha = 0.8f)
 private val PlaceholderText = BodyText.copy(alpha = 0.6f)
+private val ErrorRed = Color(0xFFB3261E)
 
 @Composable
 fun GuiaIaScreen(navController: NavHostController) {
     var mensagem by rememberSaveable { mutableStateOf("") }
+
+    val chatViewModel: ChatViewModel = viewModel()
+    val state by chatViewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { chatViewModel.start() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppBackground)
     ) {
+        ChatHeader()
+        SubHeader()
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
         ) {
-            ChatHeader()
-            SubHeader()
-            ChatBody()
-            Spacer(Modifier.height(8.dp))
+            if (!state.conversationLoaded) {
+                ConnectionBanner(
+                    errorMessage = state.errorMessage,
+                    onRetry = { chatViewModel.start() }
+                )
+            }
+            ChatBody(
+                messages = state.messages,
+                onSend = { chatViewModel.send(it) }
+            )
         }
-        InputBar(mensagem) { mensagem = it }
+        InputBar(
+            texto = mensagem,
+            onTextoChange = { mensagem = it },
+            sending = state.sending,
+            errorMessage = state.errorMessage,
+            onSend = { content ->
+                chatViewModel.send(content)
+                mensagem = ""
+            }
+        )
         PassaNorteBottomBar(currentRoute = Routes.GUIA_IA) { route ->
             navController.navigate(route) {
                 popUpTo(Routes.HOME) { saveState = true }
@@ -354,30 +369,50 @@ private fun SubHeader() {
 }
 
 @Composable
-private fun ChatBody() {
-    Column(
+private fun ChatBody(
+    messages: List<ChatMessage>,
+    onSend: (String) -> Unit
+) {
+    val listState = rememberLazyListState()
+
+    // Rola para a última mensagem sempre que a conversa cresce.
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.size - 1)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)
     ) {
-        DateDivider("Hoje, 11:28")
-        IaBubble(
-            texto = "Olá, Marina! 🌿 Sou seu Guia IA de bolso. Como posso montar seu dia perfeito em Manaus hoje? Me conte o que você procura: horários, faixa de orçamento, transporte ou ritmo do passeio!",
-            hora = "11:28"
-        )
-        SugestoesRapidas()
-        UserBubble(
-            hora = "11:30",
-            texto = "Quero um roteiro para hoje à tarde (13h às 18h), com foco histórico e gastronômico, gastando até R$ 60 e que dê para fazer a pé saindo do Largo de São Sebastião!"
-        )
-        RespostaCompleta()
-        FollowUp()
+        if (messages.isEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    IaBubble(
+                        texto = "Olá, Marina! 🌿 Sou seu Guia IA de bolso. Como posso montar seu dia perfeito em Manaus hoje? Me conte o que você procura: horários, faixa de orçamento, transporte ou ritmo do passeio!",
+                        hora = "Agora"
+                    )
+                    SugestoesRapidas(onSend = onSend)
+                }
+            }
+        }
+        items(messages) { message ->
+            if (message.role == "user") {
+                UserBubble(hora = message.time, texto = message.content)
+            } else {
+                IaBubble(texto = message.content, hora = message.time)
+            }
+        }
     }
 }
 
 @Composable
-private fun SugestoesRapidas() {
+private fun SugestoesRapidas(onSend: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -402,207 +437,11 @@ private fun SugestoesRapidas() {
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            PromptChip("Roteiro cultural até R$ 50", Icons.Rounded.Tune)
-            PromptChip("Passeio de 1 dia a pé", Icons.Rounded.DirectionsWalk)
-            PromptChip("Onde comer tacacá perto", Icons.Rounded.Place)
-            PromptChip("Trilha com sombra à tarde", Icons.Rounded.Park)
+            PromptChip("Roteiro cultural até R$ 50", Icons.Rounded.Tune) { onSend("Roteiro cultural até R$ 50") }
+            PromptChip("Passeio de 1 dia a pé", Icons.Rounded.DirectionsWalk) { onSend("Passeio de 1 dia a pé") }
+            PromptChip("Onde comer tacacá perto", Icons.Rounded.Place) { onSend("Onde comer tacacá perto") }
+            PromptChip("Trilha com sombra à tarde", Icons.Rounded.Park) { onSend("Trilha com sombra à tarde") }
         }
-    }
-}
-
-@Composable
-private fun RespostaCompleta() {
-    Row(verticalAlignment = Alignment.Top) {
-        IaAvatar()
-        Spacer(Modifier.width(8.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 2.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
-                color = FieldBlue,
-                shadowElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.6.dp)
-                ) {
-                    Text(
-                        text = "Perfeito! Preparei o roteiro",
-                        fontSize = 14.sp,
-                        lineHeight = 22.75.sp,
-                        letterSpacing = 0.25.sp,
-                        color = NavyText
-                    )
-                    Text(
-                        text = "“Caminhos da Borracha & Sabores”",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 24.sp,
-                        letterSpacing = 0.15.sp,
-                        color = GreenPrimary
-                    )
-                    Text(
-                        text = buildAnnotatedString {
-                            append("com 3 paradas a pé (apenas ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                                append("1.4 km de caminhada total")
-                            }
-                            append("), ")
-                            withStyle(
-                                SpanStyle(fontWeight = FontWeight.SemiBold, color = CompassBrown)
-                            ) {
-                                append("2 carimbos novos")
-                            }
-                            append(" para o seu passaporte e custo estimado de apenas ")
-                            withStyle(
-                                SpanStyle(fontWeight = FontWeight.SemiBold, color = GreenPrimary)
-                            ) {
-                                append("R$ 42")
-                            }
-                            append("!")
-                        },
-                        fontSize = 14.sp,
-                        lineHeight = 22.75.sp,
-                        letterSpacing = 0.25.sp,
-                        color = NavyText
-                    )
-                }
-            }
-            ItineraryCard()
-            Text(
-                text = "11:31",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 16.sp,
-                letterSpacing = 0.5.sp,
-                color = TimeText,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun FollowUp() {
-    Row(verticalAlignment = Alignment.Top) {
-        IaAvatar()
-        Spacer(Modifier.width(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 2.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
-                color = FieldBlue,
-                shadowElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Deseja que eu reserve os ingressos da visita das 15h ou prefere incluir uma parada para café regional com bolo de macaxeira antes de ir ao Palácio?",
-                    fontSize = 14.sp,
-                    lineHeight = 22.75.sp,
-                    letterSpacing = 0.25.sp,
-                    color = NavyText,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Mint,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.clickable { }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.ConfirmationNumber,
-                            contentDescription = null,
-                            tint = GreenDeep,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Reservar ingressos (15h)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                            color = GreenDeep
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = LogoRing,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.clickable { }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.LocalCafe,
-                            contentDescription = null,
-                            tint = NavyText,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Adicionar Café",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                            color = NavyText
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateDivider(texto: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(ChatDivider)
-        )
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = FieldBlue
-        ) {
-            Text(
-                text = texto,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 16.sp,
-                letterSpacing = 0.5.sp,
-                color = DividerText,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(ChatDivider)
-        )
     }
 }
 
@@ -728,12 +567,16 @@ private fun UserBubble(hora: String, texto: String) {
 }
 
 @Composable
-private fun PromptChip(texto: String, icone: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun PromptChip(
+    texto: String,
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(50),
         color = LogoRing,
         shadowElevation = 1.dp,
-        modifier = Modifier.clickable { }
+        modifier = Modifier.clickable { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -759,369 +602,73 @@ private fun PromptChip(texto: String, icone: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun ItineraryCard() {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Color.White,
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Mini Header do Roteiro
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.Route,
-                    contentDescription = null,
-                    tint = GreenPrimary,
-                    modifier = Modifier.size(17.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Itinerário Sugerido",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 24.sp,
-                    letterSpacing = 0.15.sp,
-                    color = NavyText,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = TopEscolhaBg
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = TopEscolhaText,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Top Escolha IA",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                            color = TopEscolhaText
-                        )
-                    }
-                }
-            }
-            // Timeline Vertical
-            Column(
-                modifier = Modifier.padding(start = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Etapa(
-                    numero = "1",
-                    hora = "13:30",
-                    preco = "Médio: R$ 32",
-                    precoColor = CompassBrown,
-                    precoWeight = FontWeight.Medium,
-                    titulo = "Almoço no Tambaqui de Banda",
-                    descricao = "Degustação de caldeirada fresca ou tacacá à moda cabocla no Largo de São Sebastião.",
-                    seloIcon = Icons.Rounded.Restaurant,
-                    selo = "Selo Gastronômico (+50 pts)",
-                    seloWeight = FontWeight.Medium,
-                    isLast = false
-                )
-                Etapa(
-                    numero = "2",
-                    hora = "15:00",
-                    preco = "R$ 20 meia / R$ 40 int.",
-                    precoColor = GreenPrimary,
-                    precoWeight = FontWeight.Medium,
-                    titulo = "Visita Guiada: Teatro Amazonas",
-                    descricao = "Monumento histórico icônico da Era da Borracha. Ingressos com embarque prioritário no app.",
-                    seloIcon = Icons.Rounded.ConfirmationNumber,
-                    selo = "Carimbo de Ouro (+150 pts)",
-                    seloWeight = FontWeight.SemiBold,
-                    isLast = false
-                )
-                Etapa(
-                    numero = "3",
-                    hora = "16:45",
-                    preco = "Entrada Franca",
-                    precoColor = NavyText,
-                    precoWeight = FontWeight.Bold,
-                    titulo = "Palácio Rio Negro & Pôr do Sol",
-                    descricao = "Arquitetura secular e jardins arborizados ideais para fotos douradas no final de tarde.",
-                    seloIcon = Icons.Rounded.Approval,
-                    selo = "Carimbo do Passaporte (+100 pts)",
-                    seloWeight = FontWeight.Medium,
-                    isLast = true
-                )
-            }
-            // Badges de Resumo Técnico
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ResumoBadge(Icons.Rounded.Schedule, "Duração", "4h 30min", LogoRing, BodyText, NavyText, FontWeight.SemiBold, Modifier.weight(1f))
-                    ResumoBadge(Icons.Rounded.Straighten, "Distância", "1.4 km a pé", LogoRing, BodyText, NavyText, FontWeight.SemiBold, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ResumoBadge(Icons.Rounded.Savings, "Estimativa", "~ R$ 52 total", LogoRing, BodyText, NavyText, FontWeight.SemiBold, Modifier.weight(1f))
-                    ResumoBadge(Icons.Rounded.Approval, "Recompensa", "+300 pts", TopEscolhaBg, CompassBrown, TopEscolhaText, FontWeight.Bold, Modifier.weight(1f))
-                }
-            }
-            // CTAs no Card
-            Column(
-                modifier = Modifier.padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = GreenPrimary,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clickable { },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Route,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Adicionar Roteiro a Minhas Rotas",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.1.sp,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = LogoRing,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clickable { },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Map,
-                                contentDescription = null,
-                                tint = GreenPrimary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Ver Rota no Mapa Interativo",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.1.sp,
-                                color = GreenPrimary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Etapa(
-    numero: String,
-    hora: String,
-    preco: String,
-    precoColor: Color,
-    precoWeight: FontWeight,
-    titulo: String,
-    descricao: String,
-    seloIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    selo: String,
-    seloWeight: FontWeight,
-    isLast: Boolean
-) {
-    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-        Column(
-            modifier = Modifier.fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Dot com anel branco (sombra 0 0 0 4px white no Figma)
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(GreenPrimary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = numero,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.5.sp,
-                        color = Color.White
-                    )
-                }
-            }
-            if (!isLast) {
-                Box(
-                    Modifier
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(TimelineLine)
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = FieldBlue,
-            modifier = Modifier.weight(1f)
-        ) {
-            Column(
-                modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = GreenTint
-                    ) {
-                        Text(
-                            text = hora,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                            color = GreenPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                    Text(
-                        text = preco,
-                        fontSize = 11.sp,
-                        fontWeight = precoWeight,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.5.sp,
-                        color = precoColor
-                    )
-                }
-                Text(
-                    text = titulo,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 24.sp,
-                    letterSpacing = 0.15.sp,
-                    color = NavyText
-                )
-                Text(
-                    text = descricao,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.25.sp,
-                    color = BodyText
-                )
-                Row(
-                    modifier = Modifier.padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        seloIcon,
-                        contentDescription = null,
-                        tint = CompassBrown,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = selo,
-                        fontSize = 11.sp,
-                        fontWeight = seloWeight,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.5.sp,
-                        color = CompassBrown
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ResumoBadge(
-    icone: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    valor: String,
-    fundo: Color,
-    labelColor: Color,
-    valorColor: Color,
-    valorWeight: FontWeight,
-    modifier: Modifier = Modifier
+private fun ConnectionBanner(
+    errorMessage: String?,
+    onRetry: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = fundo,
-        modifier = modifier.height(52.dp)
+        color = FieldBlue,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                icone,
-                contentDescription = null,
-                tint = labelColor,
-                modifier = Modifier.size(15.dp)
-            )
-            Column {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.5.sp,
-                    color = labelColor
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    color = GreenPrimary,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = valor,
+                    text = "Conectando ao Guia IA…",
                     fontSize = 12.sp,
-                    fontWeight = valorWeight,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.5.sp,
-                    color = valorColor
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.25.sp,
+                    color = BodyText
                 )
+            }
+            errorMessage?.let { mensagemErro ->
+                Text(
+                    text = mensagemErro,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = ErrorRed
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = LogoRing,
+                    modifier = Modifier.clickable { onRetry() }
+                ) {
+                    Text(
+                        text = "Tentar de novo",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.5.sp,
+                        color = GreenPrimary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun InputBar(texto: String, onTextoChange: (String) -> Unit) {
+private fun InputBar(
+    texto: String,
+    onTextoChange: (String) -> Unit,
+    sending: Boolean,
+    errorMessage: String?,
+    onSend: (String) -> Unit
+) {
     Surface(
         color = AppBackground.copy(alpha = 0.95f),
         shadowElevation = 8.dp
@@ -1130,15 +677,25 @@ private fun InputBar(texto: String, onTextoChange: (String) -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // Erro da última ação (acima do campo de entrada)
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = ErrorRed,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
             // Chips de Modificadores Rápidos de Busca
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ModificadorChip("+ Orçamento max.", Icons.Rounded.Paid)
-                ModificadorChip("+ Transporte fluvial", Icons.Rounded.DirectionsBoat)
-                ModificadorChip("+ Roteiro sem plástico", Icons.Rounded.Eco)
+                ModificadorChip("+ Orçamento max.", Icons.Rounded.Paid) { onSend("+ Orçamento max.") }
+                ModificadorChip("+ Transporte fluvial", Icons.Rounded.DirectionsBoat) { onSend("+ Transporte fluvial") }
+                ModificadorChip("+ Roteiro sem plástico", Icons.Rounded.Eco) { onSend("+ Roteiro sem plástico") }
             }
             // Campo de Entrada
             Surface(
@@ -1190,15 +747,26 @@ private fun InputBar(texto: String, onTextoChange: (String) -> Unit) {
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(GreenPrimary),
+                            .background(GreenPrimary)
+                            .clickable {
+                                if (!sending && texto.isNotBlank()) onSend(texto)
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Rounded.Send,
-                            contentDescription = "Enviar mensagem",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        if (sending) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Send,
+                                contentDescription = "Enviar mensagem",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1207,11 +775,15 @@ private fun InputBar(texto: String, onTextoChange: (String) -> Unit) {
 }
 
 @Composable
-private fun ModificadorChip(texto: String, icone: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun ModificadorChip(
+    texto: String,
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(50),
         color = DividerBlue,
-        modifier = Modifier.clickable { }
+        modifier = Modifier.clickable { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

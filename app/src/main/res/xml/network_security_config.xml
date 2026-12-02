@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ambiente de desenvolvimento: a edge local usa certificado self-assinado
+  (CN=localhost, ver secrets/edge.crt no backend). Confiar nele explicitamente
+  permite https://10.0.2.2:8443 no emulador. Em produção, remova a âncora
+  edge_dev (ou troque por system anchors) — a edge pública terá CA reconhecida.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/edge_dev" overridePins="true" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -42,6 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.edu.uea.passanorte.ui.viewmodels.AuthState
+import br.edu.uea.passanorte.ui.viewmodels.AuthViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +87,11 @@ fun LoginScreen(navController: NavHostController) {
     var password by rememberSaveable { mutableStateOf("") }
     var rememberMe by rememberSaveable { mutableStateOf(true) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+
+    val authViewModel: AuthViewModel = viewModel()
+    val authState by authViewModel.state.collectAsStateWithLifecycle()
+    val authError = (authState as? AuthState.Failed)?.message
+    val loggingIn = authState is AuthState.Loading
 
     Column(
         modifier = Modifier
@@ -130,7 +140,15 @@ fun LoginScreen(navController: NavHostController) {
             onTogglePassword = { showPassword = !showPassword },
             rememberMe = rememberMe,
             onRememberMeChange = { rememberMe = it },
-            onLogin = { navController.navigate(Routes.HOME) },
+            loading = loggingIn,
+            errorMessage = authError,
+            onLogin = {
+                authViewModel.login(identifier, password) {
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
+                }
+            },
             onCadastro = { navController.navigate(Routes.CADASTRO) }
         )
 
@@ -310,6 +328,8 @@ private fun AuthenticationCard(
     onTogglePassword: () -> Unit,
     rememberMe: Boolean,
     onRememberMeChange: (Boolean) -> Unit,
+    loading: Boolean,
+    errorMessage: String?,
     onLogin: () -> Unit,
     onCadastro: () -> Unit
 ) {
@@ -328,6 +348,17 @@ private fun AuthenticationCard(
                 color = BodyText,
                 modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
             )
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    fontSize = 12.sp,
+                    color = Color(0xFFB3261E),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                )
+            }
             PillTextField(
                 value = identifier,
                 onValueChange = onIdentifierChange,
@@ -423,23 +454,38 @@ private fun AuthenticationCard(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onLogin,
+                enabled = !loading,
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Icon(
-                    Icons.Rounded.Approval,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Acessar meu Passaporte",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                if (loading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Abrindo passaporte…",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.Approval,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Acessar meu Passaporte",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
