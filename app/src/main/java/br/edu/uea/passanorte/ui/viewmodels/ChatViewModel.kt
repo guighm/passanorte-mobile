@@ -1,5 +1,6 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 /** Mensagem do chat do Guia IA. */
 data class ChatMessage(
@@ -57,8 +57,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure { e ->
                 _state.value = _state.value.copy(
                     conversationLoaded = false,
-                    errorMessage = (e as? ApiError)?.message
-                        ?: "O Guia IA está fora do ar. Tente novamente mais tarde.",
+                    errorMessage = guideError(e),
                 )
             }
     }
@@ -70,7 +69,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             sendMutex.withLock {
                 if (conversationId == null) createConversation()
                 val id = conversationId ?: run {
-                    _state.value = _state.value.copy(errorMessage = "Guia IA indisponível.")
+                    _state.value = _state.value.copy(errorMessage = getApplication<Application>().getString(R.string.a6_guide_unavailable))
                     return@withLock
                 }
                 val now = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
@@ -80,8 +79,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     errorMessage = null,
                     messages = _state.value.messages + echoed,
                 )
-                try {
-                    val reply = container.chatApi.sendMessage(id, MessageSend(trimmed))
+                apiCall { container.chatApi.sendMessage(id, MessageSend(trimmed)) }.onSuccess { reply ->
                     val replyTime = java.time.LocalTime.now().format(
                         java.time.format.DateTimeFormatter.ofPattern("HH:mm"),
                     )
@@ -90,14 +88,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         messages = _state.value.messages +
                             ChatMessage(role = "assistant", content = reply.reply, time = replyTime),
                     )
-                } catch (e: br.edu.uea.passanorte.data.ApiError) {
-                    _state.value = _state.value.copy(sending = false, errorMessage = e.message)
-                } catch (e: IOException) {
-                    _state.value = _state.value.copy(sending = false, errorMessage = "Sem conexão com o servidor.")
-                } catch (e: Exception) {
-                    _state.value = _state.value.copy(sending = false, errorMessage = "Falha ao enviar mensagem.")
+                }.onFailure { error ->
+                    _state.value = _state.value.copy(sending = false, errorMessage = guideError(error))
                 }
             }
+        }
+    }
+
+    private fun guideError(error: Throwable): String {
+        val apiError = error as? ApiError
+        return if (apiError != null && apiError.httpStatus in 400..499) {
+            apiError.message
+        } else {
+            getApplication<Application>().getString(R.string.a6_guide_unavailable)
         }
     }
 }

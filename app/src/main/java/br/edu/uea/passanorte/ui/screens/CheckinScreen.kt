@@ -1,5 +1,15 @@
 package br.edu.uea.passanorte.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import br.edu.uea.passanorte.ui.location.GpsLocator
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Flag
@@ -32,18 +41,16 @@ import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GpsOff
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +62,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +74,7 @@ import br.edu.uea.passanorte.data.Enrollment
 import br.edu.uea.passanorte.data.TouristSpotDetail
 import br.edu.uea.passanorte.data.VisitResult
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.location.FixedPosition
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
@@ -82,8 +89,6 @@ import br.edu.uea.passanorte.ui.theme.NavyText
 import br.edu.uea.passanorte.ui.viewmodels.CheckinUiState
 import br.edu.uea.passanorte.ui.viewmodels.CheckinViewModel
 import coil.compose.AsyncImage
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 private val OnlineGreen = Color(0xFF00855D)
 private val DarkOverlay = Color(0xFF213145)
@@ -97,6 +102,12 @@ private val ErrorRedText = Color(0xFF991B1B)
 fun CheckinScreen(navController: NavHostController, spotId: String?) {
     val viewModel: CheckinViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val requestLocation = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.refreshPosition()
+    }
 
     LaunchedEffect(spotId) {
         if (spotId != null) viewModel.load(spotId)
@@ -129,49 +140,72 @@ fun CheckinScreen(navController: NavHostController, spotId: String?) {
                 LocationCard(
                     spot = state.spot,
                     position = state.position,
+                    locating = state.locating,
                     distanceM = state.distanceM,
                     inside = state.inside,
                 )
+                TextButton(
+                    onClick = {
+                        if (GpsLocator.hasPrecisePermission(context)) {
+                            viewModel.refreshPosition()
+                        } else {
+                            requestLocation.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ))
+                        }
+                    },
+                    enabled = state.spot != null && !state.submitting && !state.locating,
+                ) {
+                    Text(stringResource(R.string.a6_checkin_refresh_location))
+                }
                 ValidationModule(
                     spot = state.spot,
                     position = state.position,
+                    locating = state.locating,
                     submitting = state.submitting,
                     result = state.result,
-                    inside = state.inside,
-                    rejectedMessage = state.rejectedMessage,
-                    errorMessage = state.errorMessage,
                 )
-                state.enrolledRoute?.let { route ->
-                    ProgressCard(route = route)
+                state.locationMessage?.let {
+                    Text(it, color = BodyText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                state.result?.let { result ->
+                    val message = when (result.rewardStatus) {
+                        "pending" -> stringResource(R.string.a6_checkin_reward_pending)
+                        "confirmed" -> result.balance?.let { stringResource(R.string.a6_checkin_reward_confirmed, it) }
+                            ?: stringResource(R.string.a6_checkin_reward_confirmed_no_balance)
+                        else -> null
+                    }
+                    message?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                }
+                state.affectedRoutes.forEach { route -> ProgressCard(route) }
+                state.newCompletions.forEach { route ->
+                    TextButton(onClick = { navController.navigate(Routes.conclusao(route.routeId)) }) {
+                        Text("Rota concluída: ${route.routeName}")
+                    }
                 }
                 ErrorCards(
                     rejectedMessage = state.rejectedMessage,
                     errorMessage = state.errorMessage,
                 )
                 ActionButtons(
-                    enabled = state.position != null && !state.submitting,
+                    enabled = state.position != null && !state.submitting && state.result == null,
                     submitting = state.submitting,
-                    onConfirmar = {
-                        viewModel.submitCheckin { success ->
-                            val route = state.enrolledRoute
-                            if (success && route?.status == "completed") {
-                                navController.navigate(Routes.conclusao(route.id))
-                            } else {
-                                navController.popBackStack()
+                    onConfirmar = viewModel::submitCheckin,
+                    canSavePoint = state.spot != null && !state.savingPoint,
+                    onSavePoint = {
+                        viewModel.savePointToRoutes {
+                            navController.navigate(Routes.MINHAS_ROTAS) {
+                                popUpTo(Routes.HOME)
+                                launchSingleTop = true
                             }
                         }
                     },
-                    onVerMapa = { navController.navigate(Routes.MINHAS_ROTAS) },
                 )
-                AuthenticityNotice()
             }
         }
         PassaNorteBottomBar(currentRoute = "") { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -304,7 +338,7 @@ private fun SubHeader(state: CheckinUiState, onVoltar: () -> Unit) {
                         val accuracy = state.position?.accuracyM
                         if (accuracy != null) "GPS Ativo (±${accuracy.toInt()}m)" else "GPS Ativo"
                     } else {
-                        "Buscando sinal…"
+                        if (state.locating) "Buscando sinal…" else "Sem localização"
                     },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
@@ -330,7 +364,7 @@ private fun TituloSection() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Confirme sua localização para estampar seu passaporte digital.",
+            text = "Confirme sua localização para registrar a visita.",
             fontSize = 14.sp,
             lineHeight = 20.sp,
             letterSpacing = 0.25.sp,
@@ -343,6 +377,7 @@ private fun TituloSection() {
 private fun LocationCard(
     spot: TouristSpotDetail?,
     position: FixedPosition?,
+    locating: Boolean,
     distanceM: Double?,
     inside: Boolean,
 ) {
@@ -451,7 +486,8 @@ private fun LocationCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = when {
-                                position == null -> "Buscando sinal de GPS…"
+                                locating -> "Buscando sinal de GPS…"
+                                position == null -> "Sem localização"
                                 inside -> "Dentro do Perímetro Seguro"
                                 else -> "Fora do Perímetro Seguro"
                             },
@@ -517,7 +553,8 @@ private fun LocationCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = when {
-                                    position == null -> "Aguardando"
+                                    locating -> "Aguardando"
+                                    position == null -> "Indisponível"
                                     inside -> "Pronto"
                                     else -> "Fora do perímetro"
                                 },
@@ -543,13 +580,11 @@ private fun LocationCard(
 private fun ValidationModule(
     spot: TouristSpotDetail?,
     position: FixedPosition?,
+    locating: Boolean,
     submitting: Boolean,
     result: VisitResult?,
-    inside: Boolean,
-    rejectedMessage: String?,
-    errorMessage: String?,
 ) {
-    val success = result != null && inside
+    val success = result?.status == "validated"
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -604,7 +639,11 @@ private fun ValidationModule(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (position != null) "GEOFENCING ATIVO" else "GEOFENCING AGUARDANDO",
+                                    text = when {
+                                        position != null -> "GEOFENCING ATIVO"
+                                        locating -> "BUSCANDO GPS"
+                                        else -> "SEM LOCALIZAÇÃO"
+                                    },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 16.sp,
@@ -625,9 +664,11 @@ private fun ValidationModule(
                             }
                             Text(
                                 text = when {
-                                    submitting -> "Registrando visita no passaporte..."
-                                    position == null -> "Aguardando sinal de GPS para validar a presença..."
-                                    success -> "Presença confirmada no perímetro. Carimbo registrado!"
+                                    submitting -> "Registrando visita..."
+                                    locating -> "Aguardando sinal de GPS para validar a presença..."
+                                    position == null -> "Atualize a localização para validar a presença."
+                                    result?.alreadyVisited == true -> "Visita já registrada."
+                                    success -> "Visita registrada."
                                     else -> "Validando presença no perímetro (${spot?.toleranceRadiusM ?: 100}m) via GPS..."
                                 },
                                 fontSize = 12.sp,
@@ -639,272 +680,7 @@ private fun ValidationModule(
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                if (success && result != null && spot != null) {
-                    StampReveal(spot = spot, result = result)
-                } else {
-                    StampPending(inside = inside)
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun StampPending(inside: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = FieldBlue.copy(alpha = 0.4f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                        .clip(CircleShape)
-                        .background(FieldBlue.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.Rounded.MilitaryTech,
-                            contentDescription = null,
-                            tint = CompassBrown,
-                            modifier = Modifier.size(width = 15.dp, height = 30.dp)
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "CARIMBO",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 13.5.sp,
-                            letterSpacing = 0.45.sp,
-                            color = CompassBrown
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Carimbo aguardando confirmação",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 24.sp,
-                letterSpacing = 0.15.sp,
-                color = NavyText,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = if (inside) {
-                    "Você está dentro do perímetro. Confirme o carimbo quando estiver no perímetro."
-                } else {
-                    "Confirme o carimbo quando estiver no perímetro."
-                },
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.25.sp,
-                color = BodyText,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-private fun StampReveal(spot: TouristSpotDetail, result: VisitResult) {
-    val revealedAt = remember {
-        LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-    }
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = FieldBlue.copy(alpha = 0.4f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box {
-                Box(
-                    modifier = Modifier
-                        .size(112.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
-                            .clip(CircleShape)
-                            .background(FieldBlue.copy(alpha = 0.3f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Rounded.MilitaryTech,
-                                contentDescription = null,
-                                tint = CompassBrown,
-                                modifier = Modifier.size(width = 15.dp, height = 30.dp)
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = "CARIMBO",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 13.5.sp,
-                                letterSpacing = 0.45.sp,
-                                color = CompassBrown
-                            )
-                        }
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CompassBrown,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(x = (-6).dp, y = (-6).dp)
-                ) {
-                    Text(
-                        text = "OFICIAL",
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 12.sp,
-                        letterSpacing = (-0.2).sp,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = GreenPrimary,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 4.dp, y = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "Validado",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 15.sp,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color(0xFFFFDCC3)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.WorkspacePremium,
-                        contentDescription = null,
-                        tint = Color(0xFF2F1500),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Saldo atual: ${result.balance ?: 0} guaranás",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.5.sp,
-                        color = Color(0xFF2F1500)
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = spot.name,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 24.sp,
-                letterSpacing = 0.15.sp,
-                color = NavyText,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = spot.categories.firstOrNull()?.name ?: "Ponto Turístico",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 16.sp,
-                letterSpacing = 0.5.sp,
-                color = BodyText
-            )
-            if (result.alreadyVisited) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = RejectionAmber
-                ) {
-                    Text(
-                        text = "Carimbo já registrado nesta visita anterior",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.25.sp,
-                        color = RejectionAmberText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = LogoRing
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.CalendarMonth,
-                        contentDescription = null,
-                        tint = BodyText,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Registro: Hoje, $revealedAt",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.5.sp,
-                        color = BodyText
-                    )
-                }
             }
         }
     }
@@ -1000,7 +776,7 @@ private fun ProgressCard(route: Enrollment) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Progresso da Rota",
+                        text = route.routeName,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
@@ -1115,7 +891,8 @@ private fun ActionButtons(
     enabled: Boolean,
     submitting: Boolean,
     onConfirmar: () -> Unit,
-    onVerMapa: () -> Unit,
+    canSavePoint: Boolean,
+    onSavePoint: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1130,7 +907,7 @@ private fun ActionButtons(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clickable(enabled = enabled, onClick = onConfirmar),
+                .clickable(enabled = enabled, role = Role.Button, onClick = onConfirmar),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1150,7 +927,7 @@ private fun ActionButtons(
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (submitting) "Registrando visita..." else "Confirmar & Registrar no Passaporte",
+                        text = stringResource(if (submitting) R.string.a6_checkin_submitting else R.string.a6_checkin_confirm),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
@@ -1166,7 +943,7 @@ private fun ActionButtons(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .clickable(onClick = onVerMapa),
+                .clickable(enabled = canSavePoint, onClick = onSavePoint),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1178,7 +955,7 @@ private fun ActionButtons(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Ver Rota Completa no Mapa",
+                        text = "Salvar ponto em Minhas Rotas",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 20.sp,
@@ -1188,32 +965,5 @@ private fun ActionButtons(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AuthenticityNotice() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Rounded.WorkspacePremium,
-            contentDescription = null,
-            tint = BodyText,
-            modifier = Modifier.size(13.dp)
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = "Validação criptografada por geolocalização e carimbo anti-fraude.",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 16.sp,
-            letterSpacing = 0.5.sp,
-            color = BodyText
-        )
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +42,7 @@ import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -57,6 +59,14 @@ fun MinhasRotasScreen(navController: NavHostController) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.refresh() }
+    val revision by viewModel.rewardRevision.collectAsStateWithLifecycle()
+    LaunchedEffect(revision, state.loading, state.working) {
+        if (!state.loading && !state.working) viewModel.refreshForRevision(revision)
+    }
+
+    val inProgress = state.routes.filter { it.enrollment?.status == "in_progress" }
+    val available = state.routes.filter { it.enrollment == null && it.route?.isActive == true }
+    val completed = state.routes.filter { it.completed }
 
     Column(
         modifier = Modifier
@@ -89,66 +99,117 @@ fun MinhasRotasScreen(navController: NavHostController) {
                     color = BodyText
                 )
                 Spacer(Modifier.height(16.dp))
-                when {
-                    state.loading && state.routes.isEmpty() -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(color = GreenPrimary)
+                Text("Saldo: ${state.balance?.let { "$it guaranás" } ?: "indisponível"}", color = NavyText)
+                state.feedback?.let { Text(it, color = NavyText) }
+                state.pendingRewards.forEachIndexed { index, operation ->
+                    TextButton(
+                        onClick = { viewModel.retryReward(operation) },
+                        enabled = !state.working && !state.loading,
+                    ) { Text("Crédito pendente ${index + 1} · Tentar novamente") }
+                }
+                state.errorMessage?.let { message ->
+                    Text(
+                        text = message,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = CompassBrown,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                if (state.loading && state.routes.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = GreenPrimary)
+                    }
+                } else {
+                    val showEmpty = state.errorMessage == null
+                    val actionsEnabled = !state.loading && !state.working
+                    val openRoute: (RouteWithProgress) -> Unit = { item ->
+                        item.enrollment?.let { enrollment ->
+                            if (item.completed) {
+                                navController.navigate(Routes.conclusao(enrollment.routeId))
+                            } else {
+                                enrollment.pending.firstOrNull()?.let { point ->
+                                    navController.navigate(Routes.detalhe(point))
+                                }
+                            }
                         }
                     }
-                    state.errorMessage != null -> {
-                        Text(
-                            text = state.errorMessage ?: "",
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = CompassBrown,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
+                    RouteSection(
+                        title = "Rotas em andamento",
+                        items = inProgress,
+                        emptyMessage = "Você ainda não tem rotas em andamento.",
+                        showEmpty = showEmpty,
+                        actionsEnabled = actionsEnabled,
+                        onOpen = openRoute,
+                        onEnroll = viewModel::enroll,
+                        onWithdraw = viewModel::withdraw,
+                    )
+                    RouteSection(
+                        title = "Rotas disponíveis para inscrição",
+                        items = available,
+                        emptyMessage = "Nenhuma rota disponível para inscrição.",
+                        showEmpty = showEmpty,
+                        actionsEnabled = actionsEnabled,
+                        onOpen = openRoute,
+                        onEnroll = viewModel::enroll,
+                        onWithdraw = viewModel::withdraw,
+                    )
+                    RouteSection(
+                        title = "Histórico de rotas",
+                        items = completed,
+                        emptyMessage = "Você ainda não concluiu nenhuma rota.",
+                        showEmpty = showEmpty,
+                        actionsEnabled = actionsEnabled,
+                        onOpen = openRoute,
+                        onEnroll = viewModel::enroll,
+                        onWithdraw = viewModel::withdraw,
+                    )
+                }
+                if (state.savedPoints.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    Text("Pontos salvos", fontWeight = FontWeight.SemiBold, color = NavyText)
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.savedPoints.forEach { point ->
+                            val visited = state.validatedSpotIds?.contains(point.id)
+                            ProgressoRotaCard(
+                                name = point.name,
+                                totalPoints = 1,
+                                visitedCount = visited?.let { if (it) 1 else 0 },
+                                statusLabel = when (visited) {
+                                    true -> "Concluída"
+                                    false -> "Visita pendente"
+                                    null -> "Presença indisponível"
+                                },
+                                statusColor = if (visited == true) GreenPrimary else CompassBrown,
+                                onOpen = { navController.navigate(Routes.detalhe(point.id)) },
+                            )
+                        }
                     }
-                    state.routes.isEmpty() -> {
-                        Text(
-                            text = "Você ainda não está em nenhuma rota oficial.",
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = BodyText,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.routes.forEach { item ->
-                                RotaCard(
-                                    item = item,
-                                    onClick = {
-                                        val routeId = item.route?.id ?: item.enrollment?.routeId
-                                        val firstPoint = item.route?.points?.firstOrNull()
-                                        if (routeId != null) {
-                                            if (item.completed) {
-                                                navController.navigate(Routes.conclusao(routeId))
-                                            } else if (firstPoint != null) {
-                                                navController.navigate(Routes.detalhe(firstPoint))
-                                            }
-                                        }
-                                    },
-                                    onEnroll = { id -> viewModel.enroll(id) }
-                                )
-                            }
+                    Spacer(Modifier.height(16.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("Histórico de visitas", fontWeight = FontWeight.SemiBold, color = NavyText)
+                if (state.history.isEmpty() && !state.loading && state.errorMessage == null) {
+                    Text("Nenhuma visita registrada.", color = BodyText)
+                }
+                state.history.forEach { visit ->
+                    val spotId = visit.touristSpotId
+                    if (spotId != null) {
+                        TextButton(onClick = { navController.navigate(Routes.detalhe(spotId)) }) {
+                            val name = state.spotNames[spotId] ?: "Ponto visitado"
+                            val date = visit.occurredAt?.take(10)?.split('-')?.reversed()?.joinToString("/")
+                            Text(listOfNotNull(name, date).joinToString(" · "))
                         }
                     }
                 }
             }
         }
         PassaNorteBottomBar(currentRoute = Routes.MINHAS_ROTAS) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -189,15 +250,46 @@ private fun Header() {
 }
 
 @Composable
+private fun RouteSection(
+    title: String,
+    items: List<RouteWithProgress>,
+    emptyMessage: String,
+    showEmpty: Boolean,
+    actionsEnabled: Boolean,
+    onOpen: (RouteWithProgress) -> Unit,
+    onEnroll: (String) -> Unit,
+    onWithdraw: (String) -> Unit,
+) {
+    Spacer(Modifier.height(20.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = NavyText)
+        if (items.isEmpty() && showEmpty) {
+            Text(emptyMessage, fontSize = 14.sp, color = BodyText)
+        }
+        items.forEach { item ->
+            RotaCard(
+                item = item,
+                onClick = { onOpen(item) },
+                onEnroll = onEnroll,
+                onWithdraw = onWithdraw,
+                actionsEnabled = actionsEnabled,
+            )
+        }
+    }
+}
+
+@Composable
 private fun RotaCard(
     item: RouteWithProgress,
     onClick: () -> Unit,
-    onEnroll: (String) -> Unit
+    onEnroll: (String) -> Unit,
+    onWithdraw: (String) -> Unit,
+    actionsEnabled: Boolean,
 ) {
     val enrolled = item.enrollment != null
     val statusLabel = when {
         item.completed -> "Concluída"
-        enrolled -> "Em andamento"
+        enrolled -> "Visitas pendentes"
         else -> "Inscrição disponível"
     }
     val statusColor = when {
@@ -205,8 +297,31 @@ private fun RotaCard(
         enrolled -> CompassBrown
         else -> BodyText
     }
-    val fracao = if (item.totalPoints > 0) {
-        item.visitedCount.toFloat() / item.totalPoints.toFloat()
+    ProgressoRotaCard(
+        name = item.route?.name ?: item.enrollment?.routeName ?: "Rota",
+        totalPoints = item.totalPoints,
+        visitedCount = item.visitedCount,
+        statusLabel = statusLabel,
+        statusColor = statusColor,
+        onOpen = onClick.takeIf { enrolled },
+        onEnroll = item.route?.id?.takeIf { !enrolled && actionsEnabled }?.let { id -> { onEnroll(id) } },
+        onWithdraw = item.enrollment?.routeId?.takeIf { actionsEnabled }?.let { id -> { onWithdraw(id) } },
+    )
+}
+
+@Composable
+private fun ProgressoRotaCard(
+    name: String,
+    totalPoints: Int,
+    visitedCount: Int?,
+    statusLabel: String,
+    statusColor: Color,
+    onOpen: (() -> Unit)? = null,
+    onEnroll: (() -> Unit)? = null,
+    onWithdraw: (() -> Unit)? = null,
+) {
+    val fracao = if (totalPoints > 0) {
+        ((visitedCount ?: 0).toFloat() / totalPoints).coerceIn(0f, 1f)
     } else 0f
 
     Surface(
@@ -215,7 +330,7 @@ private fun RotaCard(
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (enrolled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(onOpen?.let { Modifier.clickable(onClick = it) } ?: Modifier)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,14 +351,16 @@ private fun RotaCard(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = item.route?.name ?: item.enrollment?.routeName ?: "Rota",
+                        text = name,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
                         color = NavyText
                     )
                     Text(
-                        text = "${item.visitedCount}/${item.totalPoints} pontos visitados",
+                        text = if (visitedCount == null) "Progresso indisponível"
+                        else if (totalPoints == 1) "$visitedCount/1 ponto visitado"
+                        else "$visitedCount/$totalPoints pontos visitados",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 16.sp,
@@ -284,14 +401,17 @@ private fun RotaCard(
                     color = statusColor,
                     modifier = Modifier.weight(1f)
                 )
-                if (!enrolled && item.route != null) {
+                if (onWithdraw != null) {
+                    TextButton(onClick = onWithdraw) { Text("Desistir da rota") }
+                }
+                if (onEnroll != null) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = GreenPrimary,
-                        modifier = Modifier.clickable { item.route?.id?.let(onEnroll) }
+                        modifier = Modifier.clickable(onClick = onEnroll)
                     ) {
                         Text(
-                            text = "Iniciar rota",
+                            text = "Inscrever-se na rota",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 16.sp,

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
@@ -42,9 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -60,23 +57,19 @@ import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
 import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
-import br.edu.uea.passanorte.ui.theme.LogoRing
 import br.edu.uea.passanorte.ui.theme.NavyText
 import br.edu.uea.passanorte.ui.viewmodels.ConclusaoUiState
 import br.edu.uea.passanorte.ui.viewmodels.ConclusaoViewModel
 import br.edu.uea.passanorte.ui.viewmodels.RouteStage
 
 private val Mint = Color(0xFF85F8C4)
-private val Orange = Color(0xFFFE932C)
-private val GoldLight = Color(0xFFFFD778)
-private val GoldMid = Color(0xFFE49B14)
-private val GoldDark = Color(0xFF975800)
 
 @Composable
 fun ConclusaoRotaScreen(navController: NavHostController, routeId: String?) {
@@ -112,7 +105,7 @@ private fun ConclusaoContent(navController: NavHostController, state: ConclusaoU
     val route = state.route
     val completed = state.enrollment?.status == "completed"
     val totalPoints = route?.points?.size ?: state.stages.size
-    val stampedCount = state.stages.count { it.stamped }
+    val visitedCount = state.stages.count { it.visited }
 
     Box(
         modifier = Modifier
@@ -152,8 +145,7 @@ private fun ConclusaoContent(navController: NavHostController, state: ConclusaoU
         ) {
             Header()
             TopPillRow(completed = completed, onClose = { navController.popBackStack() })
-            CongratsSection(state, completed, totalPoints, stampedCount)
-            MedalSection(routeName = route?.name ?: state.enrollment?.routeName, completed = completed)
+            CongratsSection(state, completed, totalPoints, visitedCount)
             RewardCard(state = state, completed = completed)
             EtapasCard(stages = state.stages)
             if (state.errorMessage != null) {
@@ -170,7 +162,7 @@ private fun ConclusaoContent(navController: NavHostController, state: ConclusaoU
             }
             ActionButtons(
                 routeName = route?.name ?: state.enrollment?.routeName,
-                stampedCount = stampedCount,
+                visitedCount = visitedCount,
                 totalPoints = totalPoints,
                 onExplorar = {
                     navController.navigate(Routes.HOME) {
@@ -187,11 +179,7 @@ private fun ConclusaoContent(navController: NavHostController, state: ConclusaoU
                 .background(AppBackground)
         ) {
             PassaNorteBottomBar(currentRoute = "") { route ->
-                navController.navigate(route) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                navController.navigateFromBottomBar(route)
             }
         }
     }
@@ -299,7 +287,7 @@ private fun CongratsSection(
     state: ConclusaoUiState,
     completed: Boolean,
     totalPoints: Int,
-    stampedCount: Int
+    visitedCount: Int
 ) {
     val routeName = state.route?.name ?: state.enrollment?.routeName ?: "sua rota"
     Column(
@@ -353,7 +341,7 @@ private fun CongratsSection(
                     }
                     append(".")
                 } else {
-                    append("Você já visitou $stampedCount de $totalPoints pontos da rota ")
+                    append("Você já visitou $visitedCount de $totalPoints pontos da rota ")
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = GreenPrimary)) {
                         append("\"$routeName\"")
                     }
@@ -367,160 +355,6 @@ private fun CongratsSection(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp)
         )
-    }
-}
-
-@Composable
-private fun MedalSection(routeName: String?, completed: Boolean) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(contentAlignment = Alignment.BottomCenter) {
-            Box(
-                modifier = Modifier
-                    .size(224.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0x4DFE932C),
-                                Color(0x66FFDCC3),
-                                Color(0x3385F8C4)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(192.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(GoldLight, GoldMid, GoldDark),
-                                startY = 0f,
-                                endY = Float.POSITIVE_INFINITY
-                            )
-                        )
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(
-                                painter = painterResource(R.drawable.medal_logo),
-                                contentDescription = null,
-                                modifier = Modifier.size(45.dp)
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = CompassBrown,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "HONRA DO NORTE",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 0.55.sp,
-                                    color = CompassBrown
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = CompassBrown,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "MANAUS • AM",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = (-0.275).sp,
-                                color = BodyText
-                            )
-                        }
-                    }
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(50),
-                shadowElevation = 4.dp,
-                modifier = Modifier.offset(y = (-8).dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(CompassBrown, Orange, CompassBrown)
-                            )
-                        )
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.WorkspacePremium,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "ROTA ${routeName ?: "DESCONHECIDA"}".uppercase(),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.6.sp,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = FieldBlue
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(CompassBrown)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (completed) {
-                        "Insígnia Rara • Adicionada à sua galeria"
-                    } else {
-                        "Conclua todos os pontos para garantir sua insígnia"
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.5.sp,
-                    color = BodyText
-                )
-            }
-        }
     }
 }
 
@@ -570,7 +404,6 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // Crédito real: os guaranás da rota já estão (ou serão) creditados no saldo.
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = FieldBlue,
@@ -583,7 +416,7 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
                 ) {
                     Text(
                         text = if (completed) {
-                            "+${state.guaranasGained} guaranás creditados"
+                            "+${state.guaranasGained} guaranás de recompensa da rota"
                         } else {
                             "+${state.guaranasGained} guaranás ao concluir todos os pontos"
                         },
@@ -616,7 +449,7 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
 
 @Composable
 private fun EtapasCard(stages: List<RouteStage>) {
-    val stampedCount = stages.count { it.stamped }
+    val visitedCount = stages.count { it.visited }
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = FieldBlue,
@@ -630,7 +463,7 @@ private fun EtapasCard(stages: List<RouteStage>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Pontos da Rota (${stampedCount}/${stages.size})",
+                    text = "Pontos da Rota (${visitedCount}/${stages.size})",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 24.sp,
@@ -640,7 +473,7 @@ private fun EtapasCard(stages: List<RouteStage>) {
                 )
                 if (stages.isNotEmpty()) {
                     Text(
-                        text = "${stampedCount * 100 / stages.size}% Completa",
+                        text = "${visitedCount * 100 / stages.size}% Completa",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 16.sp,
@@ -676,13 +509,13 @@ private fun EtapaRow(stage: RouteStage) {
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(if (stage.stamped) Mint else DividerBlue),
+                    .background(if (stage.visited) Mint else DividerBlue),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (stage.stamped) Icons.Rounded.Check else Icons.Rounded.Schedule,
+                    if (stage.visited) Icons.Rounded.Check else Icons.Rounded.Schedule,
                     contentDescription = null,
-                    tint = if (stage.stamped) GreenPrimary else BodyText,
+                    tint = if (stage.visited) GreenPrimary else BodyText,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -697,18 +530,18 @@ private fun EtapaRow(stage: RouteStage) {
                     color = NavyText
                 )
                 Text(
-                    text = if (stage.stamped) "Carimbado com sucesso" else "Pendente",
+                    text = if (stage.visited) "Visitado" else "Pendente",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 16.sp,
                     letterSpacing = 0.5.sp,
-                    color = if (stage.stamped) BodyText else CompassBrown
+                    color = if (stage.visited) BodyText else CompassBrown
                 )
             }
             Icon(
                 Icons.Rounded.Approval,
                 contentDescription = null,
-                tint = if (stage.stamped) CompassBrown else BodyText.copy(alpha = 0.4f),
+                tint = if (stage.visited) CompassBrown else BodyText.copy(alpha = 0.4f),
                 modifier = Modifier.size(19.dp)
             )
         }
@@ -718,7 +551,7 @@ private fun EtapaRow(stage: RouteStage) {
 @Composable
 private fun ActionButtons(
     routeName: String?,
-    stampedCount: Int,
+    visitedCount: Int,
     totalPoints: Int,
     onExplorar: () -> Unit
 ) {
@@ -737,7 +570,7 @@ private fun ActionButtons(
                 .height(48.dp)
                 .clickable {
                     val rota = routeName ?: "minha rota"
-                    val text = "Acabei de visitar $stampedCount de $totalPoints pontos da " +
+                    val text = "Acabei de visitar $visitedCount de $totalPoints pontos da " +
                         "rota \"$rota\" no app PassaNorte! #PassaNorte"
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
