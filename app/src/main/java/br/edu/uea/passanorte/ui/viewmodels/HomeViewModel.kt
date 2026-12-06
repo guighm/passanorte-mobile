@@ -15,6 +15,9 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -22,6 +25,7 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val loading: Boolean = false,
     val errorMessage: String? = null,
+    val loadingSpots: Boolean = true,
     val spots: List<TouristSpot> = emptyList(),
     val categories: List<CategoryOut> = emptyList(),
     val events: List<EventOut> = emptyList(),
@@ -40,20 +44,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state
 
+    private var spotsJob: Job? = null
+
     fun refresh() {
+        reloadSpots()
         if (_state.value.loading) return
         _state.value = _state.value.copy(loading = true, errorMessage = null)
         viewModelScope.launch {
-            val s = _state.value
-            val position = GpsLocator.current(getApplication())
-            val spots = apiCall {
-                container.catalogApi.spots(
-                    query = s.query.takeIf { it.isNotBlank() },
-                    categoryId = s.selectedCategoryId,
-                    lat = position?.latitude,
-                    lng = position?.longitude,
-                )
-            }
             val categories = apiCall { container.catalogApi.categories() }
             val events = apiCall { container.catalogApi.events() }
             val balance = apiCall { container.benefitsApi.balance() }
@@ -61,21 +58,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val enrollments = apiCall { container.gamificationApi.enrollments() }
             _state.value = _state.value.copy(
                 loading = false,
-                spots = spots.getOrNull()?.items ?: _state.value.spots,
                 categories = categories.getOrNull()?.items ?: _state.value.categories,
                 events = events.getOrNull()?.items ?: _state.value.events,
                 balance = balance.getOrNull() ?: _state.value.balance,
                 stampCount = visits.getOrNull()?.items?.size ?: _state.value.stampCount,
                 routesCompleted = enrollments.getOrNull()?.items?.count { it.status == "completed" }
                     ?: _state.value.routesCompleted,
-                errorMessage = errorText(spots) ?: errorText(events),
-                distances = spots.getOrNull()?.items?.let { list ->
-                    position?.let { pos ->
-                        list.associate { spot ->
-                            spot.id to formatDistance(haversine(pos.latitude, pos.longitude, spot.latitude, spot.longitude))
-                        }
-                    }.orEmpty()
-                }.orEmpty(),
             )
         }
     }
@@ -97,10 +85,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onQueryChange(value: String) {
         _state.value = _state.value.copy(query = value)
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(300) // debounce da busca incremental
-            if (_state.value.query == value) reloadSpots()
-        }
+        reloadSpots(debounce = true)
     }
 
     fun onSelectCategory(categoryId: String?) {
@@ -108,25 +93,43 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         reloadSpots()
     }
 
-    private fun reloadSpots() {
-        viewModelScope.launch {
+    fun reloadSpots(debounce: Boolean = false) {
+        spotsJob?.cancel()
+        _state.value = _state.value.copy(loadingSpots = true, errorMessage = null)
+        spotsJob = viewModelScope.launch {
+            if (debounce) delay(300)
             val s = _state.value
-            apiCall {
+            val position = apiCall {
+                withTimeoutOrNull(2_000) { GpsLocator.current(getApplication()) }
+            }.getOrNull()
+            val result = apiCall {
                 container.catalogApi.spots(
-                    query = s.query.takeIf { it.isNotBlank() },
+                    query = s.query.trim().takeIf { it.isNotEmpty() },
                     categoryId = s.selectedCategoryId,
+                    lat = position?.latitude,
+                    lng = position?.longitude,
                 )
-            }.onSuccess { result ->
-                _state.value = _state.value.copy(spots = result.items, errorMessage = null)
-            }.onFailure { e ->
-                _state.value = _state.value.copy(errorMessage = (e as? ApiError)?.message)
             }
+            val spots = result.getOrNull()?.items
+            val distances = if (spots != null && position != null) {
+                spots.associate { spot ->
+                    spot.id to formatDistance(haversine(position.latitude, position.longitude, spot.latitude, spot.longitude))
+                }
+            } else {
+                emptyMap()
+            }
+            _state.value = _state.value.copy(
+                loadingSpots = false,
+                spots = spots.orEmpty(),
+                distances = distances,
+                errorMessage = errorText(result),
+            )
         }
     }
 
     fun refreshSession() {
         viewModelScope.launch {
-            apiCall { container.authApi.me() }.onSuccess { container.tokenStore.saveUser(it) }
+            apiCall { container.authApi.me() }
         }
     }
 

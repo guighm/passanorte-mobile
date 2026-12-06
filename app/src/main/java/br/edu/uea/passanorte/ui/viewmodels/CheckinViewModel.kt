@@ -1,5 +1,9 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.data.SavedRoutePoint
+import br.edu.uea.passanorte.data.SavedRoutePoints
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +28,7 @@ import kotlin.math.sqrt
 data class CheckinUiState(
     val loading: Boolean = false,
     val submitting: Boolean = false,
+    val savingPoint: Boolean = false,
     val errorMessage: String? = null,
     val spot: TouristSpotDetail? = null,
     val position: FixedPosition? = null,
@@ -54,6 +59,26 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
                 enrolledRoute = inProgress,
                 errorMessage = errorText(spot),
             )
+        }
+    }
+
+    fun savePointToRoutes(onSaved: () -> Unit) {
+        val spot = _state.value.spot ?: return
+        if (_state.value.savingPoint) return
+        _state.value = _state.value.copy(savingPoint = true, errorMessage = null)
+        viewModelScope.launch {
+            val result = apiCall {
+                val userId = container.authApi.me().id
+                withContext(Dispatchers.IO) {
+                    SavedRoutePoints(getApplication()).save(userId, SavedRoutePoint(spot.id, spot.name))
+                }
+            }
+            val saved = result.getOrNull() == true
+            _state.value = _state.value.copy(
+                savingPoint = false,
+                errorMessage = if (saved) null else errorText(result) ?: "Não foi possível salvar o ponto.",
+            )
+            if (saved) onSaved()
         }
     }
 
@@ -121,10 +146,23 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
     private fun errorText(result: Result<*>): String? =
         result.exceptionOrNull()?.let { (it as? ApiError)?.message }
 
+    fun refreshPosition() {
+        _state.value.spot?.let(::updatePosition)
+    }
+
     private fun updatePosition(spot: TouristSpotDetail) {
+        _state.value = _state.value.copy(position = null, distanceM = null, inside = false, errorMessage = null)
+        if (!GpsLocator.hasPrecisePermission(getApplication())) {
+            _state.value = _state.value.copy(
+                errorMessage = "Ative a localização precisa do PassaNorte nas permissões para marcar presença."
+            )
+            return
+        }
         viewModelScope.launch {
             val pos = GpsLocator.current(getApplication())
-            if (pos != null) {
+            if (pos == null) {
+                _state.value = _state.value.copy(errorMessage = "Não foi possível obter uma localização recente. Atualize a localização.")
+            } else {
                 val distance = haversine(
                     lat1 = pos.latitude, lon1 = pos.longitude,
                     lat2 = spot.latitude, lon2 = spot.longitude,

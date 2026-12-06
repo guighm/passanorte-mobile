@@ -72,6 +72,7 @@ import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -134,11 +135,7 @@ fun GuiaIaScreen(navController: NavHostController) {
             }
         )
         PassaNorteBottomBar(currentRoute = Routes.GUIA_IA) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }

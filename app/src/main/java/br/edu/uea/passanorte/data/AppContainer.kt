@@ -13,6 +13,12 @@ class AppContainer(context: Context) {
 
     val tokenStore: TokenStore = TokenStore(context.applicationContext)
 
+    internal val publicAuthApi: AuthApi by lazy {
+        val client = NetworkModule.bareClient().newBuilder().retryOnConnectionFailure(false).build()
+        NetworkModule.retrofit(baseUrl, client).create(AuthApi::class.java)
+    }
+    internal val sessionMutex = kotlinx.coroutines.sync.Mutex()
+
     private val sessionClient: okhttp3.OkHttpClient by lazy {
         NetworkModule.bareClient().newBuilder()
             .addInterceptor(SessionInterceptor(this))

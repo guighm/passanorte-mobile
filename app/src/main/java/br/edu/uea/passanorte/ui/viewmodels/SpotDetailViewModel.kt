@@ -27,16 +27,21 @@ class SpotDetailViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<SpotDetailUiState> = _state
 
     fun load(spotId: String) {
-        _state.value = _state.value.copy(loading = true, errorMessage = null)
+        if (_state.value.loading) return
+        _state.value = SpotDetailUiState(loading = true)
         viewModelScope.launch {
             val spot = apiCall { container.catalogApi.spot(spotId) }
-            val visit = apiCall { container.gamificationApi.visit(spotId) }
             _state.value = SpotDetailUiState(
                 loading = false,
                 spot = spot.getOrNull(),
-                visited = visit.getOrNull()?.status == "validated",
                 errorMessage = errorText(spot),
             )
+            if (spot.isSuccess) {
+                val visit = apiCall { container.gamificationApi.visit(spotId) }
+                if (_state.value.spot?.id == spotId) {
+                    _state.value = _state.value.copy(visited = visit.getOrNull()?.status == "validated")
+                }
+            }
         }
     }
 

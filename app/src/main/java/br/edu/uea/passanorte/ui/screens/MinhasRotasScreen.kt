@@ -41,6 +41,7 @@ import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -89,6 +90,28 @@ fun MinhasRotasScreen(navController: NavHostController) {
                     color = BodyText
                 )
                 Spacer(Modifier.height(16.dp))
+                if (state.savedPoints.isNotEmpty()) {
+                    Text("Pontos salvos", fontWeight = FontWeight.SemiBold, color = NavyText)
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.savedPoints.forEach { point ->
+                            val visited = state.validatedSpotIds?.contains(point.id)
+                            ProgressoRotaCard(
+                                name = point.name,
+                                totalPoints = 1,
+                                visitedCount = visited?.let { if (it) 1 else 0 },
+                                statusLabel = when (visited) {
+                                    true -> "Concluída"
+                                    false -> "Visita pendente"
+                                    null -> "Presença indisponível"
+                                },
+                                statusColor = if (visited == true) GreenPrimary else CompassBrown,
+                                onOpen = { navController.navigate(Routes.detalhe(point.id)) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
                 when {
                     state.loading && state.routes.isEmpty() -> {
                         Row(
@@ -126,12 +149,12 @@ fun MinhasRotasScreen(navController: NavHostController) {
                                     item = item,
                                     onClick = {
                                         val routeId = item.route?.id ?: item.enrollment?.routeId
-                                        val firstPoint = item.route?.points?.firstOrNull()
+                                        val nextPoint = item.enrollment?.pending?.firstOrNull() ?: item.route?.points?.firstOrNull()
                                         if (routeId != null) {
                                             if (item.completed) {
                                                 navController.navigate(Routes.conclusao(routeId))
-                                            } else if (firstPoint != null) {
-                                                navController.navigate(Routes.detalhe(firstPoint))
+                                            } else if (nextPoint != null) {
+                                                navController.navigate(Routes.detalhe(nextPoint))
                                             }
                                         }
                                     },
@@ -144,11 +167,7 @@ fun MinhasRotasScreen(navController: NavHostController) {
             }
         }
         PassaNorteBottomBar(currentRoute = Routes.MINHAS_ROTAS) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -197,7 +216,7 @@ private fun RotaCard(
     val enrolled = item.enrollment != null
     val statusLabel = when {
         item.completed -> "Concluída"
-        enrolled -> "Em andamento"
+        enrolled -> "Visitas pendentes"
         else -> "Inscrição disponível"
     }
     val statusColor = when {
@@ -205,8 +224,29 @@ private fun RotaCard(
         enrolled -> CompassBrown
         else -> BodyText
     }
-    val fracao = if (item.totalPoints > 0) {
-        item.visitedCount.toFloat() / item.totalPoints.toFloat()
+    ProgressoRotaCard(
+        name = item.route?.name ?: item.enrollment?.routeName ?: "Rota",
+        totalPoints = item.totalPoints,
+        visitedCount = item.visitedCount,
+        statusLabel = statusLabel,
+        statusColor = statusColor,
+        onOpen = onClick.takeIf { enrolled },
+        onEnroll = item.route?.id?.takeUnless { enrolled }?.let { id -> { onEnroll(id) } },
+    )
+}
+
+@Composable
+private fun ProgressoRotaCard(
+    name: String,
+    totalPoints: Int,
+    visitedCount: Int?,
+    statusLabel: String,
+    statusColor: Color,
+    onOpen: (() -> Unit)? = null,
+    onEnroll: (() -> Unit)? = null,
+) {
+    val fracao = if (totalPoints > 0) {
+        ((visitedCount ?: 0).toFloat() / totalPoints).coerceIn(0f, 1f)
     } else 0f
 
     Surface(
@@ -215,7 +255,7 @@ private fun RotaCard(
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (enrolled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(onOpen?.let { Modifier.clickable(onClick = it) } ?: Modifier)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,14 +276,16 @@ private fun RotaCard(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = item.route?.name ?: item.enrollment?.routeName ?: "Rota",
+                        text = name,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
                         color = NavyText
                     )
                     Text(
-                        text = "${item.visitedCount}/${item.totalPoints} pontos visitados",
+                        text = if (visitedCount == null) "Progresso indisponível"
+                        else if (totalPoints == 1) "$visitedCount/1 ponto visitado"
+                        else "$visitedCount/$totalPoints pontos visitados",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 16.sp,
@@ -284,14 +326,14 @@ private fun RotaCard(
                     color = statusColor,
                     modifier = Modifier.weight(1f)
                 )
-                if (!enrolled && item.route != null) {
+                if (onEnroll != null) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = GreenPrimary,
-                        modifier = Modifier.clickable { item.route?.id?.let(onEnroll) }
+                        modifier = Modifier.clickable(onClick = onEnroll)
                     ) {
                         Text(
-                            text = "Iniciar rota",
+                            text = "Inscrever-se na rota",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 16.sp,

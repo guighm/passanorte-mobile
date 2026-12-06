@@ -1,5 +1,9 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.data.SavedRoutePoint
+import br.edu.uea.passanorte.data.SavedRoutePoints
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +37,8 @@ data class RoutesUiState(
     val loading: Boolean = false,
     val errorMessage: String? = null,
     val routes: List<RouteWithProgress> = emptyList(),
+    val savedPoints: List<SavedRoutePoint> = emptyList(),
+    val validatedSpotIds: Set<String>? = null,
     val balance: Long = 0,
 )
 
@@ -47,6 +53,18 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.loading) return
         _state.value = _state.value.copy(loading = true, errorMessage = null)
         viewModelScope.launch {
+            val savedPoints = apiCall {
+                val userId = container.authApi.me().id
+                withContext(Dispatchers.IO) { SavedRoutePoints(getApplication()).list(userId) }
+            }
+            val validated = if (savedPoints.getOrNull().orEmpty().isNotEmpty()) {
+                apiCall { container.gamificationApi.visits() }.getOrNull()?.items
+                    ?.filter { it.status == "validated" }
+                    ?.mapNotNull { it.touristSpotId }
+                    ?.toSet()
+            } else {
+                emptySet()
+            }
             val routesR = apiCall { container.catalogApi.routes() }
             val enrollmentsR = apiCall { container.gamificationApi.enrollments() }
             val balanceR = apiCall { container.benefitsApi.balance() }
@@ -60,8 +78,10 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(
                 loading = false,
                 routes = merged,
+                savedPoints = savedPoints.getOrNull().orEmpty(),
+                validatedSpotIds = validated,
                 balance = balanceR.getOrNull()?.balance ?: _state.value.balance,
-                errorMessage = errorText(routesR) ?: errorText(enrollmentsR),
+                errorMessage = errorText(savedPoints) ?: errorText(routesR) ?: errorText(enrollmentsR),
             )
         }
     }

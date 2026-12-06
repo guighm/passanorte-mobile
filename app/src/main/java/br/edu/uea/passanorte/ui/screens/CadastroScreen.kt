@@ -64,10 +64,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -456,8 +459,9 @@ fun CadastroScreen(navController: NavHostController) {
                             color = BodyText
                         )
                         BasicTextField(
-                            value = formatPhoneDigits(telefone),
-                            onValueChange = { telefone = it.phoneDigits() },
+                            value = telefone,
+                            onValueChange = { telefone = it.phoneDigits().take(11) },
+                            visualTransformation = PhoneMask,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             textStyle = TextStyle(
@@ -622,8 +626,9 @@ fun CadastroScreen(navController: NavHostController) {
                                 if (usarCpf) {
                                     // CPF com máscara; campo editável
                                     BasicTextField(
-                                        value = formatCpfDigits(cpf),
-                                        onValueChange = { cpf = it.phoneDigits() },
+                                        value = cpf,
+                                        onValueChange = { cpf = it.phoneDigits().take(11) },
+                                        visualTransformation = CpfMask,
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                         textStyle = TextStyle(
@@ -896,11 +901,12 @@ fun CadastroScreen(navController: NavHostController) {
                             password = senha,
                             phone = phoneFull(digits),
                             countryOfOrigin = pais.trim(),
-                            cpf = digits.takeIf { usarCpf && it.length == 11 }?.let { it.cpfDigitsOnly() },
+                            cpf = cpf.cpfDigitsOnly().takeIf { usarCpf && it.length == 11 },
                             passport = passaporte.trim().takeIf { !usarCpf },
                             categoryIds = interessesSelecionados.toList(),
+                            acceptedPolicies = termosAceitos,
                             onSuccess = {
-                                navController.navigate(Routes.HOME) {
+                                navController.navigate(Routes.LOGIN) {
                                     popUpTo(Routes.LOGIN) { inclusive = true }
                                 }
                             }
@@ -1101,7 +1107,7 @@ private fun formatPhoneDigits(raw: String): String {
         when {
             i == 0 -> sb.append('(').append(c)
             i == 2 -> sb.append(") ").append(c)
-            i == if (d.length >= 11) 6 else 5 -> sb.append('-').append(c)
+            i == if (d.length >= 11) 7 else 6 -> sb.append('-').append(c)
             else -> sb.append(c)
         }
     }
@@ -1114,13 +1120,36 @@ private fun formatCpfDigits(raw: String): String {
     val sb = StringBuilder()
     d.forEachIndexed { i, c ->
         when (i) {
-            2, 5 -> sb.append('.').append(c)
-            8 -> sb.append('-').append(c)
+            3, 6 -> sb.append('.').append(c)
+            9 -> sb.append('-').append(c)
             else -> sb.append(c)
         }
     }
     return sb.toString()
 }
+
+private val PhoneMask = digitMask(::formatPhoneDigits)
+private val CpfMask = digitMask(::formatCpfDigits)
+
+private fun digitMask(format: (String) -> String): VisualTransformation =
+    VisualTransformation { source ->
+        val formatted = format(source.text)
+        val originalOffsets = IntArray(formatted.length + 1)
+        val displayOffsets = IntArray(source.length + 1)
+        var digits = 0
+        formatted.forEachIndexed { index, character ->
+            if (character.isDigit()) {
+                digits += 1
+                displayOffsets[digits] = index + 1
+            }
+            originalOffsets[index + 1] = digits
+        }
+        TransformedText(AnnotatedString(formatted), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = displayOffsets[offset.coerceAtMost(digits)]
+
+            override fun transformedToOriginal(offset: Int): Int = originalOffsets[offset]
+        })
+    }
 
 /** Envia "+55 DDD NNNNN-NNNN" (ex.: "+55 92 98452-1100") ao backend. */
 private fun phoneFull(digits: String): String {
