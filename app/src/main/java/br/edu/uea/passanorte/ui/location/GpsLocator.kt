@@ -14,7 +14,15 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
-data class FixedPosition(val latitude: Double, val longitude: Double, val accuracyM: Float?)
+data class FixedPosition(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyM: Float?,
+    private val measuredAtNanos: Long,
+) {
+    fun isRecent(): Boolean =
+        SystemClock.elapsedRealtimeNanos() - measuredAtNanos in 0L..60_000_000_000L
+}
 
 /** Localização única para o check-in por proximidade (backend valida haversine <= tolerance_radius_m). */
 object GpsLocator {
@@ -29,15 +37,14 @@ object GpsLocator {
         return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun bestProvider(lm: LocationManager): String {
+    private fun bestProvider(lm: LocationManager): String? {
         val candidates = listOf(
             LocationManager.GPS_PROVIDER,
             LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER,
         )
         return candidates.firstOrNull { provider ->
             runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)
-        } ?: LocationManager.PASSIVE_PROVIDER
+        }
     }
 
     /** Posição atual (suspend). Null quando sem permissão ou sem provedor. */
@@ -46,7 +53,7 @@ object GpsLocator {
         val lm =
             context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
                 ?: return null
-        val provider = bestProvider(lm)
+        val provider = bestProvider(lm) ?: return null
         val current = withTimeoutOrNull(8_000) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 awaitCurrentLocationR(lm, provider, ContextCompat.getMainExecutor(context))
@@ -60,7 +67,7 @@ object GpsLocator {
     private fun Location.toRecentPosition(): FixedPosition? {
         val ageNanos = SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos
         if (ageNanos !in 0L..60_000_000_000L) return null
-        return FixedPosition(latitude, longitude, accuracy.takeIf { hasAccuracy() })
+        return FixedPosition(latitude, longitude, accuracy.takeIf { hasAccuracy() }, elapsedRealtimeNanos)
     }
 
     private suspend fun awaitCurrentLocationR(
@@ -81,7 +88,7 @@ object GpsLocator {
                     },
                 )
             } catch (e: Exception) {
-                cont.resume(null)
+                if (cont.isActive) cont.resume(null)
             }
         }
 
@@ -95,7 +102,7 @@ object GpsLocator {
                 cont.invokeOnCancellation { runCatching { lm.removeUpdates(listener) } }
                 lm.requestSingleUpdate(provider, listener, null)
             } catch (e: Exception) {
-                cont.resume(null)
+                if (cont.isActive) cont.resume(null)
             }
         }
 }

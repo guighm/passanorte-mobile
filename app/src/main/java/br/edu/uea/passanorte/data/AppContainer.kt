@@ -11,6 +11,12 @@ class AppContainer(context: Context) {
 
     val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/') + "/"
 
+    internal val couponAttempts = CouponAttempts(context.applicationContext)
+
+    internal val pendingRewards = PendingRewards(context.applicationContext)
+
+    internal val push by lazy { PushCoordinator(context.applicationContext, this) }
+
     val tokenStore: TokenStore = TokenStore(context.applicationContext)
 
     internal val publicAuthApi: AuthApi by lazy {

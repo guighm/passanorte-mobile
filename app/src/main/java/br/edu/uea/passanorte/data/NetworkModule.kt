@@ -32,8 +32,7 @@ class ApiError(
          * - app:      {"error":{"code","message","details"}}
          * - gateway:  {"message":"Unauthorized"} (Kong sem JWT válido)
          */
-        fun from(e: HttpException): ApiError {
-            val bodyText = e.response()?.errorBody()?.string()
+        fun from(e: HttpException, bodyText: String? = e.response()?.errorBody()?.string()): ApiError {
             val parsed = parse(bodyText)
             val code = parsed?.error?.code ?: parsed?.message?.let { "unauthorized" }
             val message = parsed?.error?.message ?: parsed?.message

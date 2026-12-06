@@ -1,5 +1,8 @@
 package br.edu.uea.passanorte.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,13 +30,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.HourglassTop
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Schedule
@@ -55,10 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,15 +78,12 @@ import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
-import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
 import br.edu.uea.passanorte.ui.theme.LogoRing
 import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.NavyText
 
-private val Orange = Color(0xFFFE932C)
-private val OrangeDarkText = Color(0xFF663500)
 private val EventGreen = Color(0xFF00855D)
 private val NightOverlay = Color(0xFF213145)
 private val CardOverlay = Color(0xB30B1C30)
@@ -101,9 +94,6 @@ private data class Ponto(
     val imageRes: Int? = null,
     val imageUrl: String? = null,
     val categoria: String,
-    val carimbo: String,
-    val carimboBg: Color,
-    val carimboText: Color,
     val distancia: String,
     val nota: String,
     val avaliacoes: String,
@@ -117,89 +107,11 @@ private data class Ponto(
     val rodapeIcon: ImageVector
 )
 
-private val pontos = listOf(
-    Ponto(
-        imageRes = R.drawable.ponto_teatro,
-        categoria = "Patrimônio Histórico",
-        carimbo = "Vale Carimbo Ouro",
-        carimboBg = Orange,
-        carimboText = OrangeDarkText,
-        distancia = "A 1.2 km de você",
-        nota = "4.9",
-        avaliacoes = "(1.4k)",
-        nome = "Teatro Amazonas",
-        status = "Aberto hoje até 17h",
-        statusBg = Mint.copy(alpha = 0.3f),
-        statusDot = GreenPrimary,
-        statusText = GreenPrimary,
-        descricao = "Inaugurado em 1896, o principal símbolo da era da borracha reúne peças teatrais, visitas guiadas e",
-        rodape = "Carimbo digital instantâneo",
-        rodapeIcon = Icons.Rounded.Approval
-    ),
-    Ponto(
-        imageRes = R.drawable.ponto_aguas,
-        categoria = "Ecoturismo",
-        carimbo = "Carimbo de Rota",
-        carimboBg = Color(0xFFCCE5FF),
-        carimboText = Color(0xFF001D31),
-        distancia = "A 8.5 km",
-        nota = "4.9",
-        avaliacoes = "(980)",
-        nome = "Encontro das Águas",
-        status = "Passeios abertos",
-        statusBg = Mint.copy(alpha = 0.3f),
-        statusDot = GreenPrimary,
-        statusText = GreenPrimary,
-        descricao = "Fenômeno natural raro onde as águas escuras do Rio Negro e barrentas do Rio Solimões correm…",
-        rodape = "Passeio fluvial com guia",
-        rodapeIcon = Icons.Rounded.Water
-    ),
-    Ponto(
-        imageRes = R.drawable.ponto_mercado,
-        categoria = "Gastronomia & Artesanato",
-        carimbo = "Carimbo Prata",
-        carimboBg = Color(0xFFFFDCC3),
-        carimboText = Color(0xFF2F1500),
-        distancia = "A 2.0 km",
-        nota = "4.7",
-        avaliacoes = "(820)",
-        nome = "Mercado Adolpho Lisboa",
-        status = "Aberto",
-        statusBg = Mint.copy(alpha = 0.3f),
-        statusDot = GreenPrimary,
-        statusText = GreenPrimary,
-        descricao = "Inspirado no Les Halles de Paris, reúne ervas medicinais, peixes amazônicos frescos,…",
-        rodape = "Degustação e compras",
-        rodapeIcon = Icons.Rounded.Restaurant
-    ),
-    Ponto(
-        imageRes = R.drawable.ponto_bosque,
-        categoria = "Fauna & Flora",
-        carimbo = "Carimbo Ecológico",
-        carimboBg = Mint,
-        carimboText = Color(0xFF002114),
-        distancia = "A 5.4 km",
-        nota = "4.8",
-        avaliacoes = "(630)",
-        nome = "Bosque da Ciência",
-        status = "Fecha às 16h30",
-        statusBg = Color(0xFFFFDAD6),
-        statusDot = Color(0xFFBA1A1A),
-        statusText = Color(0xFF93000A),
-        descricao = "Área de preservação do INPA em meio à cidade com trilhas ecológicas, peixes-boi, ariranhas e…",
-        rodape = "Trilha auto-guiada",
-        rodapeIcon = Icons.Rounded.HourglassTop
-    )
-)
-
 private fun TouristSpot.toPonto(distancia: String?): Ponto = Ponto(
     spotId = id,
     imageRes = R.drawable.ponto_teatro,
     imageUrl = imageUrl,
     categoria = categories.firstOrNull()?.name ?: "Ponto Turístico",
-    carimbo = "Vale Carimbo",
-    carimboBg = Orange,
-    carimboText = OrangeDarkText,
     distancia = distancia ?: "Toque para explorar",
     nota = "",
     avaliacoes = "",
@@ -239,7 +151,7 @@ fun HomeScreen(navController: NavHostController) {
                 .verticalScroll(rememberScrollState())
                 .padding(top = 88.dp, bottom = 120.dp)
         ) {
-            TrackerWidget(state.stampCount, state.balance?.balance ?: 0)
+            SaldoGuaranas(state.balance?.balance)
             Spacer(Modifier.height(16.dp))
             SearchBar(state.query) { viewModel.onQueryChange(it) }
             FilterChips(filtros, filtroSelecionado) {
@@ -267,9 +179,8 @@ fun HomeScreen(navController: NavHostController) {
                     PontoCard(ponto) { navController.navigate(Routes.detalhe(ponto.spotId)) }
                 }
             }
-            TipCard()
         }
-        Header(modifier = Modifier.align(Alignment.TopCenter))
+        Header(Modifier.align(Alignment.TopCenter)) { navController.navigate(Routes.NOTIFICATIONS) }
         Box(Modifier.align(Alignment.BottomCenter)) {
             PassaNorteBottomBar(currentRoute = Routes.HOME) { route ->
             navController.navigateFromBottomBar(route)
@@ -279,7 +190,7 @@ fun HomeScreen(navController: NavHostController) {
 }
 
 @Composable
-private fun Header(modifier: Modifier = Modifier) {
+private fun Header(modifier: Modifier = Modifier, onNotifications: () -> Unit) {
     Surface(
         color = AppBackground.copy(alpha = 0.9f),
         modifier = modifier.fillMaxWidth()
@@ -318,7 +229,7 @@ private fun Header(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clickable { },
+                    .clickable(onClick = onNotifications),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -327,14 +238,7 @@ private fun Header(modifier: Modifier = Modifier) {
                     tint = NavyText,
                     modifier = Modifier.size(20.dp)
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 10.dp, top = 10.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(CompassBrown)
-                )
+
             }
             Spacer(Modifier.width(4.dp))
             Box(
@@ -358,143 +262,30 @@ private fun Header(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TrackerWidget(carimbos: Int = 0, saldo: Long = 0) {
-    val total = 12
-    val progresso = (carimbos.coerceAtLeast(0) / total.toFloat()).coerceIn(0f, 1f)
+private fun SaldoGuaranas(saldo: Long?) {
     Surface(
-        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(24.dp),
         color = Color.White,
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+        shadowElevation = 1.dp,
     ) {
-        Column(
-            Modifier
-                .padding(16.dp)
-                // Warm decorative glow (Figma 1:327), desenhado sem afetar o layout
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0x66FFDCC3), Color(0x00FFDCC3)),
-                            center = Offset(size.width + 16.dp.toPx(), size.height + 40.dp.toPx()),
-                            radius = 48.dp.toPx()
-                        ),
-                        radius = 48.dp.toPx(),
-                        center = Offset(size.width + 16.dp.toPx(), size.height + 40.dp.toPx())
-                    )
-                }
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Mint),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Approval,
-                        contentDescription = null,
-                        tint = Color(0xFF002114),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "PASSAPORTE ATIVO",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.55.sp,
-                            color = CompassBrown
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(GreenPrimary)
-                        )
-                    }
-                    Text(
-                        text = "Explorador Ribeirinho",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 24.sp,
-                        letterSpacing = 0.15.sp,
-                        color = NavyText
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = carimbos.toString(),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 20.sp,
-                            letterSpacing = 0.1.sp,
-                            color = GreenPrimary
-                        )
-                        Text(
-                            text = "/$total",
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                            color = BodyText
-                        )
-                    }
-                    Text(
-                        text = "Carimbos",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
-                        color = BodyText
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(DividerBlue)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progresso)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(GreenPrimary, Orange)
-                                )
-                            )
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Saldo: $saldo guaranás",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
-                        color = BodyText
-                    )
-                    Text(
-                        text = "Faltam ${(total - carimbos).coerceAtLeast(0)} selos",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
-                        color = CompassBrown
-                    )
-                }
-            }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.a6_balance_title),
+                modifier = Modifier.semantics { heading() },
+                fontSize = 14.sp,
+                color = NavyText,
+            )
+            Text(
+                text = when (saldo) {
+                    null -> stringResource(R.string.a6_balance_unavailable)
+                    1L -> stringResource(R.string.a6_one_guarana)
+                    else -> stringResource(R.string.a6_guaranas, saldo)
+                },
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = GreenPrimary,
+            )
         }
     }
 }
@@ -724,7 +515,7 @@ private fun SectionHeader() {
                 color = NavyText
             )
             Text(
-                text = "Ordenados por proximidade e carimbos disponíveis",
+                text = "Confira os pontos disponíveis para visita",
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -813,32 +604,6 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                             color = NavyText,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = ponto.carimboBg,
-                        shadowElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.Approval,
-                                contentDescription = null,
-                                tint = ponto.carimboText,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = ponto.carimbo,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 16.sp,
-                                letterSpacing = 0.5.sp,
-                                color = ponto.carimboText
-                            )
-                        }
                     }
                 }
                 Surface(
@@ -1025,64 +790,6 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
     }
 }
 
-@Composable
-private fun TipCard() {
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = LogoRing,
-        shadowElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = Color.White,
-                shadowElevation = 1.dp,
-                modifier = Modifier.size(56.dp),
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Lightbulb,
-                        contentDescription = null,
-                        tint = GreenPrimary,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
-            }
-            Column {
-                Text(
-                    text = "DICA DE ROTA",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.275.sp,
-                    color = GreenPrimary
-                )
-                Text(
-                    text = "Visite 2 pontos hoje e ganhe\nbônus!",
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.15.sp,
-                    color = NavyText
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Desbloqueie o badge \"Explorador da Capital\" e ganhe descontos em passeios fluviais.",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.25.sp,
-                    color = BodyText
-                )
-            }
-        }
-    }
-}
 private fun formatEventDay(evento: EventOut): String = try {
     val startsAt = evento.startsAt ?: evento.occursAt ?: return "AGENDADO"
     val zone = java.time.ZoneId.of("America/Manaus")

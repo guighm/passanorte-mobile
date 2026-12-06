@@ -26,13 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.HistoryEdu
-import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,7 +71,7 @@ import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
-import br.edu.uea.passanorte.ui.theme.MutedText
+import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.NavyText
 import br.edu.uea.passanorte.ui.viewmodels.SpotDetailViewModel
 import coil.compose.AsyncImage
@@ -82,8 +80,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Orange = Color(0xFFFE932C)
-private val OrangeDarkText = Color(0xFF663500)
 private val BlueLink = Color(0xFF006194)
 private val MintSoft = Color(0x4D68DBA9)
 private val MintSoft30 = Color(0x4D68DBA9)
@@ -328,28 +324,13 @@ private fun HeroSection(
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (visited) GreenPrimary else Orange,
-                    shadowElevation = 1.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Approval,
-                            contentDescription = null,
-                            tint = if (visited) Color(0xFF002114) else OrangeDarkText,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
+                if (visited) {
+                    Surface(shape = RoundedCornerShape(50), color = Mint) {
                         Text(
-                            text = if (visited) "Carimbo coletado ✓" else "Vale Carimbo",
+                            text = "Visita registrada",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 16.sp,
-                            color = if (visited) Color(0xFF002114) else OrangeDarkText
+                            color = NavyText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -423,7 +404,7 @@ private fun CheckinCard(onCheckin: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Selo Presencial",
+                            text = "Check-in presencial",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 24.sp,

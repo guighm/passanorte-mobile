@@ -1,4 +1,5 @@
 import java.net.URI
+import groovy.json.JsonSlurper
 
 plugins {
     alias(libs.plugins.android.application)
@@ -14,13 +15,39 @@ fun httpsEndpoint(value: String): String {
     return "\"$value\""
 }
 
+val firebasePush = providers.gradleProperty("firebasePush").map(String::toBoolean).orElse(false).get()
+val firebaseResources = if (firebasePush) {
+    val config = file("google-services.json")
+    require(config.isFile) { "Coloque o google-services.json de homologação em app/." }
+    val json = JsonSlurper().parse(config) as Map<*, *>
+    val projectInfo = json["project_info"] as Map<*, *>
+    val client = (json["client"] as List<*>).map { it as Map<*, *> }.single {
+        val info = it["client_info"] as Map<*, *>
+        (info["android_client_info"] as Map<*, *>)["package_name"] == "br.edu.uea.passanorte"
+    }
+    val clientInfo = client["client_info"] as Map<*, *>
+    val key = (client["api_key"] as List<*>).first() as Map<*, *>
+    mapOf(
+        "google_app_id" to checkNotNull(clientInfo["mobilesdk_app_id"]).toString(),
+        "gcm_defaultSenderId" to checkNotNull(projectInfo["project_number"]).toString(),
+        "project_id" to checkNotNull(projectInfo["project_id"]).toString(),
+        "google_api_key" to checkNotNull(key["current_key"]).toString(),
+    )
+} else emptyMap()
+
 android {
     namespace = "br.edu.uea.passanorte"
     compileSdk {
         version = release(37)
     }
 
+    sourceSets.named("main") {
+        kotlin.directories += if (firebasePush) "src/push/java" else "src/noPush/java"
+    }
+
     defaultConfig {
+        manifestPlaceholders["firebasePushEnabled"] = firebasePush.toString()
+        firebaseResources.forEach { (name, value) -> resValue("string", name, value) }
         applicationId = "br.edu.uea.passanorte"
         minSdk = 24
         targetSdk = 37
@@ -51,6 +78,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = firebasePush
     }
 }
 
@@ -70,6 +98,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 dependencies {
+    if (firebasePush) implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
