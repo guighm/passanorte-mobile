@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.components
 
+import androidx.navigation.NavHostController
+import br.edu.uea.passanorte.Routes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,6 +52,15 @@ data class BottomNavItem(
     val iconSize: Dp = 20.dp,
     val showDot: Boolean = false
 )
+
+internal fun NavHostController.navigateFromBottomBar(route: String) {
+    if (currentDestination?.route == route) return
+    navigate(route) {
+        popUpTo(Routes.HOME) { saveState = route != Routes.HOME }
+        launchSingleTop = true
+        restoreState = route != Routes.HOME
+    }
+}
 
 @Composable
 fun PassaNorteBottomBar(

@@ -8,17 +8,20 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class FixedPosition(val latitude: Double, val longitude: Double, val accuracyM: Float?)
 
 /** Localização única para o check-in por proximidade (backend valida haversine <= tolerance_radius_m). */
 object GpsLocator {
+
+    fun hasPrecisePermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     fun hasPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -44,15 +47,20 @@ object GpsLocator {
             context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
                 ?: return null
         val provider = bestProvider(lm)
-        val last = runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-
-        // Sempre pede um fix fresco para o geofence (fallback: último known).
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            awaitCurrentLocationR(lm, provider, executor = ContextCompat.getMainExecutor(context))
-                ?: last?.let { FixedPosition(it.latitude, it.longitude, it.accuracy) }
-        } else {
-            awaitSingleUpdateLegacy(lm, provider) ?: last?.let { FixedPosition(it.latitude, it.longitude, it.accuracy) }
+        val current = withTimeoutOrNull(8_000) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                awaitCurrentLocationR(lm, provider, ContextCompat.getMainExecutor(context))
+            } else {
+                awaitSingleUpdateLegacy(lm, provider)
+            }
         }
+        return current ?: runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.toRecentPosition()
+    }
+
+    private fun Location.toRecentPosition(): FixedPosition? {
+        val ageNanos = SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos
+        if (ageNanos !in 0L..60_000_000_000L) return null
+        return FixedPosition(latitude, longitude, accuracy.takeIf { hasAccuracy() })
     }
 
     private suspend fun awaitCurrentLocationR(
@@ -63,12 +71,13 @@ object GpsLocator {
         suspendCancellableCoroutine { cont ->
             try {
                 val signal = CancellationSignal()
+                cont.invokeOnCancellation { signal.cancel() }
                 lm.getCurrentLocation(
                     provider,
                     signal,
                     executor,
                     java.util.function.Consumer { location: Location? ->
-                        cont.resume(location?.let { FixedPosition(it.latitude, it.longitude, it.accuracy) })
+                        if (cont.isActive) cont.resume(location?.toRecentPosition())
                     },
                 )
             } catch (e: Exception) {
@@ -81,12 +90,12 @@ object GpsLocator {
         suspendCancellableCoroutine { cont ->
             try {
                 val listener = LocationListener { location ->
-                    cont.resume(FixedPosition(location.latitude, location.longitude, location.accuracy))
+                    if (cont.isActive) cont.resume(location.toRecentPosition())
                 }
                 cont.invokeOnCancellation { runCatching { lm.removeUpdates(listener) } }
                 lm.requestSingleUpdate(provider, listener, null)
             } catch (e: Exception) {
-                cont.resumeWithException(e)
+                cont.resume(null)
             }
         }
 }

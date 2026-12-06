@@ -73,6 +73,7 @@ import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.data.CategoryOut
 import br.edu.uea.passanorte.data.MeResponse
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -97,18 +98,9 @@ fun PerfilScreen(navController: NavHostController) {
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    var notificacoes by rememberSaveable { mutableStateOf(true) }
-    var modoOffline by rememberSaveable { mutableStateOf(true) }
-    var exibirSelos by rememberSaveable { mutableStateOf(false) }
-
-    // Campos editáveis, inicializados a partir da resposta real de /me.
-    // A API não expõe telefone em /me (PII), por isso o campo começa vazio.
-    var nomeCompleto by rememberSaveable(state.user?.name, state.user?.surname) {
-        mutableStateOf(
-            state.user?.let { "${it.name} ${it.surname}".trim() } ?: ""
-        )
+    var telefone by rememberSaveable(state.user?.id, state.user?.phone) {
+        mutableStateOf(state.user?.phone.orEmpty())
     }
-    var telefone by rememberSaveable(state.user?.id) { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -139,8 +131,8 @@ fun PerfilScreen(navController: NavHostController) {
                 )
                 DadosCadastraisCard(
                     user = state.user,
-                    nomeCompleto = nomeCompleto,
-                    onNomeCompletoChange = { nomeCompleto = it },
+                    nomeCompleto = state.nomeCompleto,
+                    onNomeCompletoChange = viewModel::updateFullName,
                     telefone = telefone,
                     onTelefoneChange = { telefone = it }
                 )
@@ -150,12 +142,12 @@ fun PerfilScreen(navController: NavHostController) {
                     onToggleInteresse = viewModel::toggleInterest
                 )
                 PreferenciasCard(
-                    notificacoes = notificacoes,
-                    onNotificacoesChange = { notificacoes = it },
-                    modoOffline = modoOffline,
-                    onModoOfflineChange = { modoOffline = it },
-                    exibirSelos = exibirSelos,
-                    onExibirSelosChange = { exibirSelos = it }
+                    notificacoes = state.preferencias.notificacoes,
+                    onNotificacoesChange = { value -> viewModel.updatePreferences { it.copy(notificacoes = value) } },
+                    modoOffline = state.preferencias.modoOffline,
+                    onModoOfflineChange = { value -> viewModel.updatePreferences { it.copy(modoOffline = value) } },
+                    exibirSelos = state.preferencias.exibirSelos,
+                    onExibirSelosChange = { value -> viewModel.updatePreferences { it.copy(exibirSelos = value) } }
                 )
             }
             Spacer(Modifier.height(32.dp))
@@ -167,11 +159,8 @@ fun PerfilScreen(navController: NavHostController) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .height(48.dp)
-                    .clickable {
-                        val partes = nomeCompleto.trim().split(" ", limit = 2)
-                        val name = partes.getOrNull(0)?.takeIf { it.isNotBlank() }
-                        val surname = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
-                        viewModel.save(name, surname, telefone.trim().takeIf { it.isNotBlank() })
+                    .clickable(enabled = state.user != null && state.interestsLoaded && !state.loading && !state.saving) {
+                        viewModel.save(telefone)
                     },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -237,11 +226,7 @@ fun PerfilScreen(navController: NavHostController) {
             Spacer(Modifier.height(24.dp))
         }
         PassaNorteBottomBar(currentRoute = Routes.PERFIL) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -361,7 +346,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                     ) {
                         Image(
                             painter = painterResource(R.drawable.profile_marina),
-                            contentDescription = "Foto de Marina Duarte",
+                            contentDescription = "Foto do perfil",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()

@@ -1,8 +1,13 @@
 package br.edu.uea.passanorte.data
 
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -17,6 +22,7 @@ class ApiError(
     val code: String,
     override val message: String,
     val httpStatus: Int,
+    val invalidFields: List<String> = emptyList(),
 ) : Exception(message) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -28,7 +34,9 @@ class ApiError(
          */
         fun from(e: HttpException): ApiError {
             val bodyText = e.response()?.errorBody()?.string()
-            val (code, message) = parse(bodyText)
+            val parsed = parse(bodyText)
+            val code = parsed?.error?.code ?: parsed?.message?.let { "unauthorized" }
+            val message = parsed?.error?.message ?: parsed?.message
             return ApiError(
                 code = code ?: if (e.code() == 401) "unauthorized" else "internal_error",
                 message = message ?: when (e.code()) {
@@ -45,27 +53,19 @@ class ApiError(
                     else -> "Falha na requisição (${e.code()})."
                 },
                 httpStatus = e.code(),
+                invalidFields = (parsed?.error?.details?.get("fields") as? JsonArray).orEmpty().mapNotNull {
+                    val path = (it as? JsonObject)?.get("loc") as? JsonArray
+                    (path?.lastOrNull { part -> part is JsonPrimitive && part.isString } as? JsonPrimitive)?.contentOrNull
+                },
             )
         }
 
         fun from(@Suppress("UNUSED_PARAMETER") e: Throwable? = null): ApiError =
             ApiError("network", "Sem conexão com o servidor. Verifique sua internet.", 0)
 
-        private fun parse(body: String?): Pair<String?, String?> {
-            if (body.isNullOrBlank()) return null to null
-            return try {
-                val parsed = json.decodeFromString(AppErrorEnvelope.serializer(), body)
-                val err = parsed.error
-                val gatewayMessage = parsed.message
-                when {
-                    err != null -> err.code to err.message
-                    gatewayMessage != null -> "unauthorized" to gatewayMessage
-                    else -> null to null
-                }
-            } catch (_: Exception) {
-                null to null
-            }
-        }
+        private fun parse(body: String?): AppErrorEnvelope? =
+            body?.let { runCatching { json.decodeFromString(AppErrorEnvelope.serializer(), it) }.getOrNull() }
+
     }
 }
 
@@ -100,65 +100,56 @@ object NetworkModule {
  */
 class SessionInterceptor(private val container: AppContainer) : Interceptor {
 
-    private val refreshMutex = Mutex()
-
     override fun intercept(chain: Interceptor.Chain): Response {
-        var request = chain.request()
+        val request = chain.request()
+        val original = runBlocking { container.tokenStore.load() }
+        val token = original.accessToken ?: return verifySession(chain.proceed(request), original)
 
-        val staleRequest = request.header("X-Stale-Token") != null
-        if (staleRequest) {
-            // Chamadas de refresh/login nunca devem levar o bearer antigo.
-            request = request.newBuilder().removeHeader("X-Stale-Token").build()
-            return chain.proceed(request)
-        }
+        val authenticated = request.newBuilder().header("Authorization", "Bearer $token").build()
+        val response = chain.proceed(authenticated)
+        if (response.code != 401) return verifySession(response, original)
 
-        val token = runBlocking { container.tokenStore.load().accessToken }
-        if (token != null) {
-            request = request.newBuilder().header("Authorization", "Bearer $token").build()
-        }
-
-        val response = chain.proceed(request)
-        if (response.code != 401 || token == null) return response
-
-        response.close()
-
-        val newToken = runBlocking {
-            refreshMutex.lock()
-            try {
-                // Outra coroutine pode já ter renovado enquanto esperava a mutex.
-                val current = container.tokenStore.load()
-                if (current.accessToken != null && current.accessToken != token) {
-                    current.accessToken
-                } else {
-                    doRefresh(current.refreshToken)
+        val renewed = try {
+            runBlocking {
+                container.sessionMutex.withLock {
+                    val current = container.tokenStore.load()
+                    when {
+                        current.id != original.id -> null
+                        current.accessToken != token -> current.accessToken
+                        else -> refresh(current)
+                    }
                 }
-            } finally {
-                refreshMutex.unlock()
             }
+        } catch (e: Exception) {
+            response.close()
+            if (e is IOException) throw e
+            throw IOException("Falha ao renovar a sessão.", e)
         }
 
-        if (newToken == null) {
-            throw HttpException(retrofit2.Response.error<Unit>(401, okhttp3.ResponseBody.create(null, "")))
-        }
-
-        val retry = request.newBuilder().header("Authorization", "Bearer $newToken").build()
-        return chain.proceed(retry)
+        if (renewed == null) return verifySession(response, original)
+        response.close()
+        val retry = authenticated.newBuilder().header("Authorization", "Bearer $renewed").build()
+        return verifySession(chain.proceed(retry), original)
     }
 
-    /** Chamada dentro da mutex. Retorna o novo access token ou null (sessão limpa). */
-    private fun doRefresh(refreshToken: String?): String? {
-        val rt = refreshToken ?: return null
+    private fun verifySession(response: Response, original: TokenStore.Session): Response {
+        if (runBlocking { container.tokenStore.load().id } == original.id) return response
+        response.close()
+        throw IOException("A sessão mudou durante a requisição.")
+    }
+
+    private suspend fun refresh(current: TokenStore.Session): String? {
+        val token = current.refreshToken ?: return null
         return try {
-            val api = NetworkModule.retrofit(
-                container.baseUrl, NetworkModule.bareClient(),
-            ).create(AuthApi::class.java)
-            val refreshed = runBlocking { api.refresh(RefreshRequest(refreshToken)) }
-            runBlocking { container.tokenStore.save(refreshed) }
-            refreshed.accessToken
-        } catch (_: Exception) {
-            // refresh inválido (p. ex. família revogada por replay): derruba a sessão
-            runBlocking { container.tokenStore.clear() }
-            null
+            val renewed = container.publicAuthApi.refresh(RefreshRequest(token))
+            renewed.accessToken.takeIf { container.tokenStore.rotate(current, renewed) }
+        } catch (e: HttpException) {
+            if (e.code() == 401 || e.code() == 403) {
+                container.tokenStore.clear(current)
+                null
+            } else {
+                throw IOException("Servidor indisponível para renovar a sessão.", e)
+            }
         }
     }
 }

@@ -47,6 +47,7 @@ data class MeResponse(
     val email: String,
     val countryOfOrigin: String,
     val partnerId: String? = null,
+    val phone: String? = null,
 )
 
 @Serializable

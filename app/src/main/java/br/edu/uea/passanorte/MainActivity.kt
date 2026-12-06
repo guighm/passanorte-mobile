@@ -5,11 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -59,26 +58,24 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PassaNorteApp(navController: NavHostController = rememberNavController()) {
-    // Sessão persistida (JWT no DataStore): abre direto na Home se válido.
-    val container = (navController.context.applicationContext as PassaNorteApplication).container
-    var startDestination by remember { mutableStateOf<String?>(null) }
+fun PassaNorteApp() {
+    val container = (LocalContext.current.applicationContext as PassaNorteApplication).container
+    val sessionId by container.tokenStore.sessionIds.collectAsStateWithLifecycle(initialValue = "")
+    if (sessionId == "") return
 
-    LaunchedEffect(Unit) {
-        val loggedIn = container.tokenStore.loggedIn()
-        if (loggedIn) {
-            // valida silenciosamente (refresh acontece no interceptor em 401)
-            container.authApi.me()
-        }
-        startDestination = if (container.tokenStore.loggedIn()) Routes.HOME else Routes.LOGIN
+    key(sessionId) {
+        PassaNorteNavigation(
+            navController = rememberNavController(),
+            destination = if (sessionId == null) Routes.LOGIN else Routes.HOME,
+        )
     }
+}
 
-    val dest = startDestination
-    if (dest == null) return // splash mínimo enquanto restaura a sessão
-
+@Composable
+private fun PassaNorteNavigation(navController: NavHostController, destination: String) {
     NavHost(
         navController = navController,
-        startDestination = dest
+        startDestination = destination
     ) {
         composable(Routes.LOGIN) { LoginScreen(navController) }
         composable(Routes.CADASTRO) { CadastroScreen(navController) }

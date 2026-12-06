@@ -54,7 +54,6 @@ O app consome a stack passanorte-backend pela edge Kong: **Retrofit + OkHttp + k
 ### Configuração da edge
 
 - Base URL default: `https://localhost:8443` com o cert dev (CN=localhost). No emulador, use `adb reverse tcp:8443 tcp:8443` para mapear o localhost do emulador ao do host (ou `-PapiBaseUrl=https://10.0.2.2:8443` + cert com SAN compatível).
-- O certificado dev self-assinado do Kong (`edge.crt` do backend) é confiável via `res/xml/network_security_config.xml` (`res/raw/edge_dev.crt`). Para release, remova essa âncora e use a CA pública da edge.
 - Permissões: `INTERNET` + localização fina/coarse (pedida no fluxo de check-in).
 
 ### Gaps do backend (refletidos honestamente na UI)
@@ -67,7 +66,7 @@ O app consome a stack passanorte-backend pela edge Kong: **Retrofit + OkHttp + k
 
 1. Suba o backend (backend README): `docker compose up -d --wait` + profile do chatbot se quiser o Guia IA.
 2. Gere um usuário no Swagger (`https://localhost:8443/docs/auth`) ou cadastre pelo app.
-3. No Android Studio/CLI: `./gradlew installDebug` com um emulador apontando para `10.0.2.2`.
+3. No Android Studio/CLI: `./gradlew installDebug` com o emulador configurado conforme a seção HTTPS abaixo.
 
 > Antes as telas eram um protótipo de UI estática; agora os dados vêm dos serviços (ver tabela acima).
 
@@ -88,3 +87,14 @@ Requisitos: Android Studio com SDK 37 e JDK 11+.
 - **Verde primário** `#006948` (ações) e **mint** `#85F8C4` (selo "Turismo Sustentável Oficial")
 - **Fundo claro** `#F8F9FF` com azul suave em campos (`#EFF4FF`)
 - Tipografia e ícones Material (Material Icons Extended)
+
+### Configuração HTTPS e sessão (Android 1)
+
+O build debug usa https://localhost:8443 por padrão. Com ADB, execute
+adb reverse tcp:8443 tcp:8443 no dispositivo alvo. Instale o certificado público
+do Kong como credencial de usuário no Android. A variante debug aceita essa CA.
+A variante release usa somente as CAs do sistema e exige
+-PreleaseApiBaseUrl=https://<origem-do-kong> para gerar o pacote.
+Use -PapiBaseUrl=https://<origem-do-kong> para substituir a URL do debug.
+A URL deve corresponder ao SAN do certificado. A sessão fica fora do backup
+e da transferência de dados entre dispositivos.

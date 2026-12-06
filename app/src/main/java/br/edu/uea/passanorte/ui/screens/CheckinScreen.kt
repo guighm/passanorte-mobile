@@ -1,5 +1,10 @@
 package br.edu.uea.passanorte.ui.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import br.edu.uea.passanorte.ui.location.GpsLocator
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +74,7 @@ import br.edu.uea.passanorte.data.Enrollment
 import br.edu.uea.passanorte.data.TouristSpotDetail
 import br.edu.uea.passanorte.data.VisitResult
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.location.FixedPosition
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
@@ -97,6 +104,12 @@ private val ErrorRedText = Color(0xFF991B1B)
 fun CheckinScreen(navController: NavHostController, spotId: String?) {
     val viewModel: CheckinViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val requestLocation = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.refreshPosition()
+    }
 
     LaunchedEffect(spotId) {
         if (spotId != null) viewModel.load(spotId)
@@ -132,6 +145,21 @@ fun CheckinScreen(navController: NavHostController, spotId: String?) {
                     distanceM = state.distanceM,
                     inside = state.inside,
                 )
+                TextButton(
+                    onClick = {
+                        if (GpsLocator.hasPrecisePermission(context)) {
+                            viewModel.refreshPosition()
+                        } else {
+                            requestLocation.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ))
+                        }
+                    },
+                    enabled = state.spot != null && !state.submitting,
+                ) {
+                    Text("Atualizar localização")
+                }
                 ValidationModule(
                     spot = state.spot,
                     position = state.position,
@@ -156,22 +184,26 @@ fun CheckinScreen(navController: NavHostController, spotId: String?) {
                             val route = state.enrolledRoute
                             if (success && route?.status == "completed") {
                                 navController.navigate(Routes.conclusao(route.id))
-                            } else {
+                            } else if (success) {
                                 navController.popBackStack()
                             }
                         }
                     },
-                    onVerMapa = { navController.navigate(Routes.MINHAS_ROTAS) },
+                    canSavePoint = state.spot != null && !state.savingPoint,
+                    onSavePoint = {
+                        viewModel.savePointToRoutes {
+                            navController.navigate(Routes.MINHAS_ROTAS) {
+                                popUpTo(Routes.HOME)
+                                launchSingleTop = true
+                            }
+                        }
+                    },
                 )
                 AuthenticityNotice()
             }
         }
         PassaNorteBottomBar(currentRoute = "") { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -1115,7 +1147,8 @@ private fun ActionButtons(
     enabled: Boolean,
     submitting: Boolean,
     onConfirmar: () -> Unit,
-    onVerMapa: () -> Unit,
+    canSavePoint: Boolean,
+    onSavePoint: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1166,7 +1199,7 @@ private fun ActionButtons(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .clickable(onClick = onVerMapa),
+                .clickable(enabled = canSavePoint, onClick = onSavePoint),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1178,7 +1211,7 @@ private fun ActionButtons(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Ver Rota Completa no Mapa",
+                        text = "Salvar ponto em Minhas Rotas",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 20.sp,

@@ -1,5 +1,8 @@
 package br.edu.uea.passanorte.ui.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -74,6 +78,7 @@ import coil.compose.AsyncImage
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -199,7 +204,7 @@ private fun TouristSpot.toPonto(distancia: String?): Ponto = Ponto(
     nota = "",
     avaliacoes = "",
     nome = name,
-    status = if (status == "open") "Aberto agora" else "Temporariamente fechado",
+    status = spotStatusLabel(status),
     statusBg = if (status == "open") Mint.copy(alpha = 0.3f) else Color(0xFFFFDAD6),
     statusDot = if (status == "open") GreenPrimary else Color(0xFFBA1A1A),
     statusText = if (status == "open") GreenPrimary else Color(0xFF93000A),
@@ -213,6 +218,9 @@ fun HomeScreen(navController: NavHostController) {
     val viewModel: HomeViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val requestLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.reloadSpots()
+    }
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     var filtroSelecionado by rememberSaveable { mutableStateOf(0) }
@@ -238,17 +246,18 @@ fun HomeScreen(navController: NavHostController) {
                 filtroSelecionado = it
                 viewModel.onSelectCategory(categoryIds.getOrNull(it))
             }
-            EventCard(state.events.firstOrNull())
+            EventAgenda(state.events) { navController.navigate(Routes.detalhe(it)) }
             SectionHeader()
-            val homeError = state.errorMessage
-            if (homeError != null && state.spots.isEmpty()) {
-                Text(
-                    text = homeError,
-                    fontSize = 13.sp,
-                    color = Color(0xFF93000A),
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { requestLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
+                Text("Usar minha localização")
+            }
+            when {
+                state.loadingSpots -> Text("Carregando pontos…", modifier = Modifier.padding(horizontal = 16.dp))
+                state.errorMessage != null -> {
+                    Text(state.errorMessage.orEmpty(), modifier = Modifier.padding(horizontal = 16.dp))
+                    TextButton(onClick = { viewModel.reloadSpots() }) { Text("Tentar novamente") }
+                }
+                state.spots.isEmpty() -> Text("Nenhum ponto encontrado.", modifier = Modifier.padding(horizontal = 16.dp))
             }
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -263,11 +272,7 @@ fun HomeScreen(navController: NavHostController) {
         Header(modifier = Modifier.align(Alignment.TopCenter))
         Box(Modifier.align(Alignment.BottomCenter)) {
             PassaNorteBottomBar(currentRoute = Routes.HOME) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
         }
     }
@@ -615,155 +620,88 @@ private fun FilterChips(
 }
 
 @Composable
-private fun EventCard(evento: EventOut?) {
+private fun EventAgenda(events: List<EventOut>, onOpenSpot: (String) -> Unit) {
+    if (events.isEmpty()) {
+        Text("Nenhum evento programado.", modifier = Modifier.padding(horizontal = 16.dp))
+        return
+    }
+
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
+    val index = events.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val selected = events[index]
+
+    EventCard(selected) { detailsId = selected.id }
+    if (events.size > 1) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { selectedId = events[index - 1].id }, enabled = index > 0) {
+                Text("Anterior")
+            }
+            Text("Evento ${index + 1} de ${events.size}")
+            TextButton(onClick = { selectedId = events[index + 1].id }, enabled = index < events.lastIndex) {
+                Text("Próximo")
+            }
+        }
+    }
+
+    events.firstOrNull { it.id == detailsId }?.let { event ->
+        AlertDialog(
+            onDismissRequest = { detailsId = null },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    EventoDetalheCard(event)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailsId = null }) { Text("Fechar") }
+            },
+            dismissButton = {
+                event.touristSpotId?.let { spotId ->
+                    TextButton(onClick = {
+                        detailsId = null
+                        onOpenSpot(spotId)
+                    }) { Text("Ver local") }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun EventCard(evento: EventOut, onOpen: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp)
-            .height(240.dp)
+            .heightIn(min = 176.dp)
             .clip(RoundedCornerShape(32.dp))
             .background(NightOverlay)
-            .clickable { }
     ) {
-        // Image blended over the navy base (Figma: mix-blend luminosity, opacity 40%)
         Image(
             painter = painterResource(R.drawable.evento_festival),
-            contentDescription = evento?.title ?: "Eventos",
+            contentDescription = null,
             contentScale = ContentScale.Crop,
-            alpha = 0.4f,
-            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.5f to NightOverlay.copy(alpha = 0.85f),
-                        1f to NightOverlay
-                    )
-                )
+            alpha = 0.2f,
+            modifier = Modifier.matchParentSize(),
         )
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CompassBrown,
-                    shadowElevation = 1.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(AppBackground)
-                        )
-                        Text(
-                            text = evento?.let { "PRÓXIMO EVENTO • ${formatEventDay(it)}" } ?: "EVENTOS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.55.sp,
-                            color = Color.White
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0x66663500)
-                ) {
-                    Text(
-                        text = "Largo de São Sebastião",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
-                        color = Color(0xFFFFDCC3),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
-            Column {
-                Text(
-                    text = evento?.title ?: "Nenhum evento programado ainda",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 28.sp,
-                    letterSpacing = (-0.55).sp,
-                    color = AppBackground
-                )
-                Text(
-                    text = evento?.description ?: "Acompanhe a agenda cultural da cidade aqui.",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.25.sp,
-                    color = Color(0xFFD3E4FE)
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Approval,
-                            contentDescription = null,
-                            tint = Mint,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "+1 Carimbo Edição Especial",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.5.sp,
-                            color = Mint
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = EventGreen,
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.clickable { }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Ver Evento",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.5.sp,
-                                color = Color.White
-                            )
-                            Icon(
-                                Icons.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                        }
-                    }
-                }
+            Text(formatEventDay(evento), color = Color.White, fontSize = 12.sp)
+            Text(
+                text = evento.title ?: "Evento",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            TextButton(onClick = onOpen) {
+                Text("Ver evento", color = Color.White)
             }
         }
     }
@@ -1147,8 +1085,9 @@ private fun TipCard() {
 }
 private fun formatEventDay(evento: EventOut): String = try {
     val startsAt = evento.startsAt ?: evento.occursAt ?: return "AGENDADO"
-    val parsed = java.time.OffsetDateTime.parse(startsAt)
-    val now = java.time.LocalDate.now(java.time.ZoneId.of("America/Manaus"))
+    val zone = java.time.ZoneId.of("America/Manaus")
+    val parsed = java.time.OffsetDateTime.parse(startsAt).atZoneSameInstant(zone)
+    val now = java.time.LocalDate.now(zone)
     val day = parsed.toLocalDate()
     if (day == now) {
         "HOJE • %02dH".format(parsed.toLocalTime().hour)

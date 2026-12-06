@@ -1,7 +1,17 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+fun httpsEndpoint(value: String): String {
+    val uri = URI.create(value)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+        uri.query == null && uri.fragment == null && uri.path.orEmpty() in listOf("", "/")
+    ) { "Configure uma origem HTTPS do Kong, sem caminho, credencial ou parâmetros." }
+    return "\"$value\""
 }
 
 android {
@@ -19,13 +29,16 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Backend local via emulador: 10.0.2.2 aponta para o localhost do host.
-        // Sobrescreva com -PapiBaseUrl=https://10.0.2.2:8443 para 10.0.2.2, ou a URL da edge.
-        buildConfigField("String", "API_BASE_URL", "\"${properties["apiBaseUrl"] ?: "https://localhost:8443"}\"")
     }
 
     buildTypes {
+        debug {
+            val url = providers.gradleProperty("apiBaseUrl").orElse("https://localhost:8443").get()
+            buildConfigField("String", "API_BASE_URL", httpsEndpoint(url))
+        }
         release {
+            val url = providers.gradleProperty("releaseApiBaseUrl").orNull
+            buildConfigField("String", "API_BASE_URL", url?.let(::httpsEndpoint) ?: "\"\"")
             optimization {
                 enable = false
             }
@@ -39,6 +52,21 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+val releaseApiBaseUrl = providers.gradleProperty("releaseApiBaseUrl")
+
+tasks.register("requireReleaseApiBaseUrl") {
+    val configured = releaseApiBaseUrl.isPresent
+    doLast {
+        require(configured) {
+            "Informe -PreleaseApiBaseUrl=https://<kong> para gerar a versão release."
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn("requireReleaseApiBaseUrl")
 }
 
 dependencies {
