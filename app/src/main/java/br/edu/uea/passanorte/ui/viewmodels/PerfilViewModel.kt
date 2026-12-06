@@ -17,9 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 data class PerfilPreferencias(
-    val notificacoes: Boolean = true,
     val modoOffline: Boolean = true,
-    val exibirSelos: Boolean = false,
 )
 
 data class PerfilUiState(
@@ -30,7 +28,6 @@ data class PerfilUiState(
     val user: MeResponse? = null,
     val nomeCompleto: String = "",
     val balance: Long = 0,
-    val stamps: Int = 0,
     val routesCompleted: Int = 0,
     val availableCategories: List<CategoryOut> = emptyList(),
     val interests: Set<String> = emptySet(),
@@ -57,16 +54,13 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
             val meR = apiCall { container.authApi.me() }
             val interestsR = apiCall { container.authApi.interests() }
             val categoriesR = apiCall { container.catalogApi.categories() }
-            val visitsR = apiCall { container.gamificationApi.visits() }
             val enrollmentsR = apiCall { container.gamificationApi.enrollments() }
             val balanceR = apiCall { container.benefitsApi.balance() }
             val restored = meR.getOrNull()?.let { user ->
                 withContext(Dispatchers.IO) {
                     val prefs = preferences(user.id)
                     PerfilPreferencias(
-                        notificacoes = prefs.getBoolean("notifications", true),
                         modoOffline = prefs.getBoolean("offline", true),
-                        exibirSelos = prefs.getBoolean("show_stamps", false),
                     )
                 }
             }
@@ -78,7 +72,6 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
                 interests = interestsR.getOrNull()?.categoryIds?.toSet() ?: _state.value.interests,
                 interestsLoaded = interestsR.isSuccess,
                 availableCategories = categoriesR.getOrNull()?.items ?: _state.value.availableCategories,
-                stamps = visitsR.getOrNull()?.items?.size ?: _state.value.stamps,
                 routesCompleted = enrollmentsR.getOrNull()?.items?.count { it.status == "completed" }
                     ?: _state.value.routesCompleted,
                 balance = balanceR.getOrNull()?.balance ?: _state.value.balance,
@@ -140,9 +133,7 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
             val error = errorText(profile) ?: errorText(interests)
             val preferencesSaved = error == null && withContext(Dispatchers.IO) {
                 preferences(user.id).edit()
-                    .putBoolean("notifications", draft.preferencias.notificacoes)
                     .putBoolean("offline", draft.preferencias.modoOffline)
-                    .putBoolean("show_stamps", draft.preferencias.exibirSelos)
                     .commit()
             }
             _state.value = _state.value.copy(

@@ -149,6 +149,7 @@ data class VisitCreate(
 
 @Serializable
 data class VisitResult(
+    val occurredAt: String? = null,
     val id: String? = null,
     val status: String,
     val touristSpotId: String? = null,
@@ -172,6 +173,13 @@ data class Enrollment(
     val pending: List<String> = emptyList(),
     val percent: Double = 0.0,
     val rewardStatus: String? = null,
+    val operationId: String? = null,
+    val balance: Long? = null,
+)
+
+@Serializable
+data class RewardOperation(
+    val rewardStatus: String,
     val operationId: String? = null,
     val balance: Long? = null,
 )

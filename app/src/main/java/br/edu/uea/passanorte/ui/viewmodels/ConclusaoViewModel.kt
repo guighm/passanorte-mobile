@@ -6,14 +6,13 @@ import androidx.lifecycle.viewModelScope
 import br.edu.uea.passanorte.PassaNorteApplication
 import br.edu.uea.passanorte.data.Enrollment
 import br.edu.uea.passanorte.data.RouteOut
-import br.edu.uea.passanorte.data.TouristSpot
 import br.edu.uea.passanorte.ui.ApiError
 import br.edu.uea.passanorte.ui.apiCall
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-data class RouteStage(val spotId: String, val name: String, val stamped: Boolean)
+data class RouteStage(val spotId: String, val name: String, val visited: Boolean)
 
 data class ConclusaoUiState(
     val loading: Boolean = false,
@@ -55,7 +54,7 @@ class ConclusaoViewModel(app: Application) : AndroidViewModel(app) {
                     RouteStage(
                         spotId = spotId,
                         name = spot?.name ?: "Ponto ${spotId.take(6)}",
-                        stamped = enrollment?.visited?.contains(spotId) == true,
+                        visited = enrollment?.visited?.contains(spotId) == true,
                     )
                 }
             }

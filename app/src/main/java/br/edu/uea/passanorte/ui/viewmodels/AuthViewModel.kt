@@ -124,6 +124,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout(onDone: () -> Unit) {
         viewModelScope.launch {
+            container.push.beforeLogout()
             container.sessionMutex.withLock {
                 val session = container.tokenStore.load()
                 try {

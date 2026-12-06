@@ -30,7 +30,6 @@ data class HomeUiState(
     val categories: List<CategoryOut> = emptyList(),
     val events: List<EventOut> = emptyList(),
     val balance: BalanceResponse? = null,
-    val stampCount: Int = 0,
     val routesCompleted: Int = 0,
     val query: String = "",
     val selectedCategoryId: String? = null,
@@ -54,14 +53,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val categories = apiCall { container.catalogApi.categories() }
             val events = apiCall { container.catalogApi.events() }
             val balance = apiCall { container.benefitsApi.balance() }
-            val visits = apiCall { container.gamificationApi.visits() }
             val enrollments = apiCall { container.gamificationApi.enrollments() }
             _state.value = _state.value.copy(
                 loading = false,
                 categories = categories.getOrNull()?.items ?: _state.value.categories,
                 events = events.getOrNull()?.items ?: _state.value.events,
                 balance = balance.getOrNull() ?: _state.value.balance,
-                stampCount = visits.getOrNull()?.items?.size ?: _state.value.stampCount,
                 routesCompleted = enrollments.getOrNull()?.items?.count { it.status == "completed" }
                     ?: _state.value.routesCompleted,
             )

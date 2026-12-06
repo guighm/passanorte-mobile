@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
@@ -41,7 +40,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -125,7 +123,6 @@ fun PerfilScreen(navController: NavHostController) {
                 Header()
                 ProfileCard(user = state.user, saldo = state.balance)
                 ConquistasSection(
-                    stamps = state.stamps,
                     routesCompleted = state.routesCompleted,
                     balance = state.balance
                 )
@@ -142,12 +139,11 @@ fun PerfilScreen(navController: NavHostController) {
                     onToggleInteresse = viewModel::toggleInterest
                 )
                 PreferenciasCard(
-                    notificacoes = state.preferencias.notificacoes,
-                    onNotificacoesChange = { value -> viewModel.updatePreferences { it.copy(notificacoes = value) } },
+                    onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+
+
                     modoOffline = state.preferencias.modoOffline,
                     onModoOfflineChange = { value -> viewModel.updatePreferences { it.copy(modoOffline = value) } },
-                    exibirSelos = state.preferencias.exibirSelos,
-                    onExibirSelosChange = { value -> viewModel.updatePreferences { it.copy(exibirSelos = value) } }
                 )
             }
             Spacer(Modifier.height(32.dp))
@@ -215,7 +211,7 @@ fun PerfilScreen(navController: NavHostController) {
                     }
                 }) {
                     Text(
-                        text = "Sair do passaporte",
+                        text = "Sair da conta",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.25.sp,
@@ -496,7 +492,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
 }
 
 @Composable
-private fun ConquistasSection(stamps: Int, routesCompleted: Int, balance: Long) {
+private fun ConquistasSection(routesCompleted: Int, balance: Long) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -531,13 +527,6 @@ private fun ConquistasSection(stamps: Int, routesCompleted: Int, balance: Long) 
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ConquistaCard(
-                icone = { Icon(Icons.Rounded.Approval, contentDescription = null, tint = CompassBrown, modifier = Modifier.size(19.dp)) },
-                iconeBg = CompassBrown.copy(alpha = 0.1f),
-                valor = stamps.toString(),
-                label = "Carimbos\nColetados",
-                modifier = Modifier.weight(1f)
-            )
             ConquistaCard(
                 icone = { Icon(Icons.Rounded.Route, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp)) },
                 iconeBg = GreenPrimary.copy(alpha = 0.1f),
@@ -833,7 +822,7 @@ private fun InteressesCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Personalize sugestões da Guia IA e notificações de carimbos próximos.",
+                text = "Personalize sugestões da Guia IA e notificações de eventos próximos.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
@@ -907,12 +896,11 @@ private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Un
 
 @Composable
 private fun PreferenciasCard(
-    notificacoes: Boolean,
-    onNotificacoesChange: (Boolean) -> Unit,
+    onNotifications: () -> Unit,
+
+
     modoOffline: Boolean,
     onModoOfflineChange: (Boolean) -> Unit,
-    exibirSelos: Boolean,
-    onExibirSelosChange: (Boolean) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
@@ -941,14 +929,9 @@ private fun PreferenciasCard(
             }
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PreferenciaRow(
-                    icone = { Icon(Icons.Rounded.NotificationsNone, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(17.dp)) },
-                    iconeBg = GreenPrimary.copy(alpha = 0.1f),
-                    titulo = "Notificações em Tempo Real",
-                    descricao = "Avisar sobre selos e eventos próximos",
-                    checked = notificacoes,
-                    onChange = onNotificacoesChange
-                )
+                androidx.compose.material3.TextButton(onClick = onNotifications) {
+                    Text("Preferências de notificações")
+                }
                 PreferenciaRow(
                     icone = { Icon(Icons.Rounded.Map, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(17.dp)) },
                     iconeBg = GreenPrimary.copy(alpha = 0.1f),
@@ -957,14 +940,7 @@ private fun PreferenciasCard(
                     checked = modoOffline,
                     onChange = onModoOfflineChange
                 )
-                PreferenciaRow(
-                    icone = { Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFFB36A0D), modifier = Modifier.size(17.dp)) },
-                    iconeBg = Color(0x33FE932C),
-                    titulo = "Exibir Selos no Perfil Público",
-                    descricao = "Compartilhar progresso com outros exploradores",
-                    checked = exibirSelos,
-                    onChange = onExibirSelosChange
-                )
+
             }
         }
     }

@@ -1,5 +1,9 @@
 package br.edu.uea.passanorte.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -128,7 +132,7 @@ fun GuiaIaScreen(navController: NavHostController) {
             texto = mensagem,
             onTextoChange = { mensagem = it },
             sending = state.sending,
-            errorMessage = state.errorMessage,
+            errorMessage = state.errorMessage.takeIf { state.conversationLoaded },
             onSend = { content ->
                 chatViewModel.send(content)
                 mensagem = ""
@@ -614,26 +618,29 @@ private fun ConnectionBanner(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CircularProgressIndicator(
-                    color = GreenPrimary,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Conectando ao Guia IA…",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.25.sp,
-                    color = BodyText
-                )
+            if (errorMessage == null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = GreenPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.a6_guide_connecting),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.25.sp,
+                        color = BodyText
+                    )
+                }
             }
             errorMessage?.let { mensagemErro ->
                 Text(
                     text = mensagemErro,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     color = ErrorRed
@@ -644,7 +651,7 @@ private fun ConnectionBanner(
                     modifier = Modifier.clickable { onRetry() }
                 ) {
                     Text(
-                        text = "Tentar de novo",
+                        text = stringResource(R.string.a6_guide_retry),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 16.sp,

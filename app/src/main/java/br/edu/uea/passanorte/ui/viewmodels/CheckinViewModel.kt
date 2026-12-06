@@ -3,6 +3,7 @@ package br.edu.uea.passanorte.ui.viewmodels
 import br.edu.uea.passanorte.data.SavedRoutePoint
 import br.edu.uea.passanorte.data.SavedRoutePoints
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -36,7 +37,10 @@ data class CheckinUiState(
     val inside: Boolean = false,
     val result: VisitResult? = null,
     val rejectedMessage: String? = null,
-    val enrolledRoute: Enrollment? = null,
+    val affectedRoutes: List<Enrollment> = emptyList(),
+    val newCompletions: List<Enrollment> = emptyList(),
+    val locating: Boolean = false,
+    val locationMessage: String? = null,
 )
 
 class CheckinViewModel(app: Application) : AndroidViewModel(app) {
@@ -46,19 +50,23 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(CheckinUiState())
     val state: StateFlow<CheckinUiState> = _state
 
+    private var locationJob: Job? = null
+
     fun load(spotId: String) {
         _state.value = _state.value.copy(loading = true, errorMessage = null)
         viewModelScope.launch {
             val spot = apiCall { container.catalogApi.spot(spotId) }
             val enrollments = apiCall { container.gamificationApi.enrollments() }
-            spot.getOrNull()?.let { updatePosition(it) }
-            val inProgress = enrollments.getOrNull()?.items?.firstOrNull { it.status == "in_progress" }
+            val affected = enrollments.getOrNull()?.items.orEmpty().filter {
+                spotId in it.pending || spotId in it.visited
+            }
             _state.value = _state.value.copy(
                 loading = false,
                 spot = spot.getOrNull(),
-                enrolledRoute = inProgress,
+                affectedRoutes = affected,
                 errorMessage = errorText(spot),
             )
+            spot.getOrNull()?.let(::updatePosition)
         }
     }
 
@@ -82,65 +90,61 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun submitCheckin(onComplete: (Boolean) -> Unit) {
+    fun submitCheckin() {
         val spot = _state.value.spot ?: return
-        val pos = _state.value.position
-        if (_state.value.submitting) return
-        if (pos == null) {
-            _state.value = _state.value.copy(errorMessage = "Sem posição GPS. Ative o GPS e aguarde um fix.")
+        if (_state.value.submitting || _state.value.result != null) return
+        val pos = _state.value.position ?: return
+        if (!GpsLocator.hasPrecisePermission(getApplication()) || !pos.isRecent()) {
+            updatePosition(spot)
             return
         }
+        val accuracy = pos.accuracyM ?: return
         _state.value = _state.value.copy(submitting = true, rejectedMessage = null, errorMessage = null)
         viewModelScope.launch {
-            try {
-                val body = container.gamificationApi.checkin(
-                    VisitCreate(
-                        touristSpotId = spot.id,
-                        latitude = pos.latitude,
-                        longitude = pos.longitude,
-                        accuracyM = (pos.accuracyM ?: 0f).toDouble(),
-                    ),
-                )
-                _state.value = _state.value.copy(
-                    submitting = false,
-                    result = body,
-                    distanceM = body.distanceM ?: _state.value.distanceM,
-                    inside = body.status.startsWith("valid"),
-                )
-                // Back-end autoconclui inscrições cujos pontos ficaram todos visitados.
-                val completed = apiCall { container.gamificationApi.enrollments() }
-                    .getOrNull()?.items?.firstOrNull { it.status == "completed" }
-                completed?.let { _state.value = _state.value.copy(enrolledRoute = it) }
-                onComplete(body.alreadyVisited.not())
-            } catch (e: retrofit2.HttpException) {
-                val rejection = parseRejection(e)
-                _state.value = if (rejection != null) {
-                    _state.value.copy(
-                        submitting = false,
-                        rejectedMessage = "Você está a ${formatDistance(rejection.distanceM)} do ponto " +
-                            "(raio de ${rejection.toleranceM ?: spot.toleranceRadiusM} m). Chegue mais perto.",
-                    )
-                } else {
-                    _state.value.copy(submitting = false, errorMessage = ApiError.from(e).message)
+            val response = apiCall {
+                val userId = container.authApi.me().id
+                val prior = apiCall { container.gamificationApi.enrollments().items }
+                    .getOrNull() ?: _state.value.affectedRoutes
+                if (!GpsLocator.hasPrecisePermission(getApplication()) || !pos.isRecent()) {
+                    updatePosition(spot)
+                    return@apiCall
                 }
-                onComplete(false)
-            } catch (e: java.io.IOException) {
-                _state.value = _state.value.copy(submitting = false, errorMessage = "Sem conexão com o servidor.")
-                onComplete(false)
+                val body = try {
+                    container.gamificationApi.checkin(
+                        VisitCreate(spot.id, pos.latitude, pos.longitude, accuracy.toDouble()),
+                    )
+                } catch (e: retrofit2.HttpException) {
+                    val errorBody = e.response()?.errorBody()?.string()
+                    val rejected = parseRejection(errorBody)
+                    if (rejected != null) {
+                        _state.value = _state.value.copy(
+                            distanceM = rejected.distanceM,
+                            inside = false,
+                            rejectedMessage = "Você está a ${formatDistance(rejected.distanceM)} do ponto " +
+                                "(raio aceito de ${rejected.toleranceM ?: spot.toleranceRadiusM} m).",
+                        )
+                        return@apiCall
+                    }
+                    throw ApiError.from(e, errorBody)
+                }
+                _state.value = _state.value.copy(result = body)
+                container.pendingRewards.record(userId, body.operationId, body.rewardStatus)
+                val previous = prior.filter { it.status == "in_progress" && spot.id in it.pending }
+                    .map { it.routeId }.toSet()
+                val updated = container.gamificationApi.enrollments().items
+                _state.value = _state.value.copy(
+                    affectedRoutes = updated.filter { spot.id in it.pending || spot.id in it.visited },
+                    newCompletions = updated.filter { it.status == "completed" && it.routeId in previous },
+                )
             }
+            _state.value = _state.value.copy(submitting = false, errorMessage = errorText(response))
         }
     }
 
     /** Corpo de rejeição do geofence (422): {"status":"rejected","distance_m","tolerance_m"} */
-    private fun parseRejection(e: retrofit2.HttpException): VisitResult? = try {
-        val text = e.response()?.errorBody()?.string()
-        if (text != null && text.contains("rejected")) {
-            NetworkModule.json.decodeFromString(VisitResult.serializer(), text)
-        } else {
-            null
-        }
-    } catch (_: Exception) {
-        null
+    private fun parseRejection(body: String?): VisitResult? = body?.let {
+        runCatching { NetworkModule.json.decodeFromString(VisitResult.serializer(), it) }
+            .getOrNull()?.takeIf { result -> result.status == "rejected" }
     }
 
     private fun errorText(result: Result<*>): String? =
@@ -151,27 +155,39 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun updatePosition(spot: TouristSpotDetail) {
-        _state.value = _state.value.copy(position = null, distanceM = null, inside = false, errorMessage = null)
-        if (!GpsLocator.hasPrecisePermission(getApplication())) {
+        locationJob?.cancel()
+        val app = getApplication<Application>()
+        _state.value = _state.value.copy(position = null, distanceM = null, inside = false, locating = false, locationMessage = null)
+        if (!GpsLocator.hasPrecisePermission(app)) {
             _state.value = _state.value.copy(
-                errorMessage = "Ative a localização precisa do PassaNorte nas permissões para marcar presença."
+                locationMessage = if (GpsLocator.hasPermission(app))
+                    "A localização aproximada não é suficiente. Ative a localização precisa."
+                else "Permissão de localização negada. Autorize para marcar presença.",
             )
             return
         }
-        viewModelScope.launch {
-            val pos = GpsLocator.current(getApplication())
-            if (pos == null) {
-                _state.value = _state.value.copy(errorMessage = "Não foi possível obter uma localização recente. Atualize a localização.")
-            } else {
-                val distance = haversine(
-                    lat1 = pos.latitude, lon1 = pos.longitude,
-                    lat2 = spot.latitude, lon2 = spot.longitude,
+        _state.value = _state.value.copy(locating = true, locationMessage = "Buscando localização recente…")
+        locationJob = viewModelScope.launch {
+            val pos = GpsLocator.current(app)
+            _state.value = _state.value.copy(locating = false)
+            val accuracy = pos?.accuracyM
+            when {
+                pos == null -> _state.value = _state.value.copy(
+                    locationMessage = "GPS indisponível. Ative a localização e tente atualizar.",
                 )
-                _state.value = _state.value.copy(
-                    position = pos,
-                    distanceM = distance,
-                    inside = distance <= spot.toleranceRadiusM,
+                accuracy == null || !accuracy.isFinite() || accuracy <= 0f ||
+                    accuracy > spot.toleranceRadiusM -> _state.value = _state.value.copy(
+                    locationMessage = "Localização sem precisão suficiente. Tente em um local aberto.",
                 )
+                else -> {
+                    val distance = haversine(pos.latitude, pos.longitude, spot.latitude, spot.longitude)
+                    _state.value = _state.value.copy(
+                        position = pos,
+                        distanceM = distance,
+                        inside = distance <= spot.toleranceRadiusM,
+                        locationMessage = null,
+                    )
+                }
             }
         }
     }
