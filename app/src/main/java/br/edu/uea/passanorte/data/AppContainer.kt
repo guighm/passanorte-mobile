@@ -11,7 +11,19 @@ class AppContainer(context: Context) {
 
     val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/') + "/"
 
+    internal val couponAttempts = CouponAttempts(context.applicationContext)
+
+    internal val pendingRewards = PendingRewards(context.applicationContext)
+
+    internal val push by lazy { PushCoordinator(context.applicationContext, this) }
+
     val tokenStore: TokenStore = TokenStore(context.applicationContext)
+
+    internal val publicAuthApi: AuthApi by lazy {
+        val client = NetworkModule.bareClient().newBuilder().retryOnConnectionFailure(false).build()
+        NetworkModule.retrofit(baseUrl, client).create(AuthApi::class.java)
+    }
+    internal val sessionMutex = kotlinx.coroutines.sync.Mutex()
 
     private val sessionClient: okhttp3.OkHttpClient by lazy {
         NetworkModule.bareClient().newBuilder()

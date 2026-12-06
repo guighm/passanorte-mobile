@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
@@ -41,7 +40,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -73,6 +71,7 @@ import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.data.CategoryOut
 import br.edu.uea.passanorte.data.MeResponse
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.CompassBrown
@@ -97,18 +96,9 @@ fun PerfilScreen(navController: NavHostController) {
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    var notificacoes by rememberSaveable { mutableStateOf(true) }
-    var modoOffline by rememberSaveable { mutableStateOf(true) }
-    var exibirSelos by rememberSaveable { mutableStateOf(false) }
-
-    // Campos editáveis, inicializados a partir da resposta real de /me.
-    // A API não expõe telefone em /me (PII), por isso o campo começa vazio.
-    var nomeCompleto by rememberSaveable(state.user?.name, state.user?.surname) {
-        mutableStateOf(
-            state.user?.let { "${it.name} ${it.surname}".trim() } ?: ""
-        )
+    var telefone by rememberSaveable(state.user?.id, state.user?.phone) {
+        mutableStateOf(state.user?.phone.orEmpty())
     }
-    var telefone by rememberSaveable(state.user?.id) { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -133,14 +123,13 @@ fun PerfilScreen(navController: NavHostController) {
                 Header()
                 ProfileCard(user = state.user, saldo = state.balance)
                 ConquistasSection(
-                    stamps = state.stamps,
                     routesCompleted = state.routesCompleted,
                     balance = state.balance
                 )
                 DadosCadastraisCard(
                     user = state.user,
-                    nomeCompleto = nomeCompleto,
-                    onNomeCompletoChange = { nomeCompleto = it },
+                    nomeCompleto = state.nomeCompleto,
+                    onNomeCompletoChange = viewModel::updateFullName,
                     telefone = telefone,
                     onTelefoneChange = { telefone = it }
                 )
@@ -150,12 +139,11 @@ fun PerfilScreen(navController: NavHostController) {
                     onToggleInteresse = viewModel::toggleInterest
                 )
                 PreferenciasCard(
-                    notificacoes = notificacoes,
-                    onNotificacoesChange = { notificacoes = it },
-                    modoOffline = modoOffline,
-                    onModoOfflineChange = { modoOffline = it },
-                    exibirSelos = exibirSelos,
-                    onExibirSelosChange = { exibirSelos = it }
+                    onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+
+
+                    modoOffline = state.preferencias.modoOffline,
+                    onModoOfflineChange = { value -> viewModel.updatePreferences { it.copy(modoOffline = value) } },
                 )
             }
             Spacer(Modifier.height(32.dp))
@@ -167,11 +155,8 @@ fun PerfilScreen(navController: NavHostController) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .height(48.dp)
-                    .clickable {
-                        val partes = nomeCompleto.trim().split(" ", limit = 2)
-                        val name = partes.getOrNull(0)?.takeIf { it.isNotBlank() }
-                        val surname = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
-                        viewModel.save(name, surname, telefone.trim().takeIf { it.isNotBlank() })
+                    .clickable(enabled = state.user != null && state.interestsLoaded && !state.loading && !state.saving) {
+                        viewModel.save(telefone)
                     },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -226,7 +211,7 @@ fun PerfilScreen(navController: NavHostController) {
                     }
                 }) {
                     Text(
-                        text = "Sair do passaporte",
+                        text = "Sair da conta",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.25.sp,
@@ -237,11 +222,7 @@ fun PerfilScreen(navController: NavHostController) {
             Spacer(Modifier.height(24.dp))
         }
         PassaNorteBottomBar(currentRoute = Routes.PERFIL) { route ->
-            navController.navigate(route) {
-                popUpTo(Routes.HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navController.navigateFromBottomBar(route)
         }
     }
 }
@@ -361,7 +342,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                     ) {
                         Image(
                             painter = painterResource(R.drawable.profile_marina),
-                            contentDescription = "Foto de Marina Duarte",
+                            contentDescription = "Foto do perfil",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -511,7 +492,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
 }
 
 @Composable
-private fun ConquistasSection(stamps: Int, routesCompleted: Int, balance: Long) {
+private fun ConquistasSection(routesCompleted: Int, balance: Long) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -546,13 +527,6 @@ private fun ConquistasSection(stamps: Int, routesCompleted: Int, balance: Long) 
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ConquistaCard(
-                icone = { Icon(Icons.Rounded.Approval, contentDescription = null, tint = CompassBrown, modifier = Modifier.size(19.dp)) },
-                iconeBg = CompassBrown.copy(alpha = 0.1f),
-                valor = stamps.toString(),
-                label = "Carimbos\nColetados",
-                modifier = Modifier.weight(1f)
-            )
             ConquistaCard(
                 icone = { Icon(Icons.Rounded.Route, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp)) },
                 iconeBg = GreenPrimary.copy(alpha = 0.1f),
@@ -848,7 +822,7 @@ private fun InteressesCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Personalize sugestões da Guia IA e notificações de carimbos próximos.",
+                text = "Personalize sugestões da Guia IA e notificações de eventos próximos.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
@@ -922,12 +896,11 @@ private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Un
 
 @Composable
 private fun PreferenciasCard(
-    notificacoes: Boolean,
-    onNotificacoesChange: (Boolean) -> Unit,
+    onNotifications: () -> Unit,
+
+
     modoOffline: Boolean,
     onModoOfflineChange: (Boolean) -> Unit,
-    exibirSelos: Boolean,
-    onExibirSelosChange: (Boolean) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
@@ -956,14 +929,9 @@ private fun PreferenciasCard(
             }
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PreferenciaRow(
-                    icone = { Icon(Icons.Rounded.NotificationsNone, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(17.dp)) },
-                    iconeBg = GreenPrimary.copy(alpha = 0.1f),
-                    titulo = "Notificações em Tempo Real",
-                    descricao = "Avisar sobre selos e eventos próximos",
-                    checked = notificacoes,
-                    onChange = onNotificacoesChange
-                )
+                androidx.compose.material3.TextButton(onClick = onNotifications) {
+                    Text("Preferências de notificações")
+                }
                 PreferenciaRow(
                     icone = { Icon(Icons.Rounded.Map, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(17.dp)) },
                     iconeBg = GreenPrimary.copy(alpha = 0.1f),
@@ -972,14 +940,7 @@ private fun PreferenciasCard(
                     checked = modoOffline,
                     onChange = onModoOfflineChange
                 )
-                PreferenciaRow(
-                    icone = { Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFFB36A0D), modifier = Modifier.size(17.dp)) },
-                    iconeBg = Color(0x33FE932C),
-                    titulo = "Exibir Selos no Perfil Público",
-                    descricao = "Compartilhar progresso com outros exploradores",
-                    checked = exibirSelos,
-                    onChange = onExibirSelosChange
-                )
+
             }
         }
     }

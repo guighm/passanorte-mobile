@@ -1,7 +1,13 @@
 package br.edu.uea.passanorte.ui.components
 
+import br.edu.uea.passanorte.R
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavHostController
+import br.edu.uea.passanorte.Routes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +26,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,16 +58,26 @@ data class BottomNavItem(
     val showDot: Boolean = false
 )
 
+internal fun NavHostController.navigateFromBottomBar(route: String) {
+    if (currentDestination?.route == route) return
+    navigate(route) {
+        popUpTo(Routes.HOME) { saveState = route != Routes.HOME }
+        launchSingleTop = true
+        restoreState = route != Routes.HOME
+    }
+}
+
 @Composable
 fun PassaNorteBottomBar(
     currentRoute: String,
     onNavigate: (String) -> Unit
 ) {
     val items = listOf(
-        BottomNavItem("home", "Descoberta", Icons.Rounded.Explore, iconSize = 20.dp),
-        BottomNavItem("minhas_rotas", "Minhas Rotas", Icons.Rounded.Map, iconSize = 18.dp, showDot = true),
-        BottomNavItem("guia_ia", "Guia IA", Icons.Rounded.AutoAwesome, iconSize = 22.dp),
-        BottomNavItem("perfil", "Perfil", Icons.Rounded.Person, iconSize = 16.dp)
+        BottomNavItem("home", stringResource(R.string.a6_nav_explore), Icons.Rounded.Explore, iconSize = 20.dp),
+        BottomNavItem("minhas_rotas", stringResource(R.string.a6_nav_routes), Icons.Rounded.Map, iconSize = 18.dp, showDot = true),
+        BottomNavItem("guia_ia", stringResource(R.string.a6_nav_guide), Icons.Rounded.AutoAwesome, iconSize = 22.dp),
+        BottomNavItem(Routes.CUPONS, stringResource(R.string.a6_nav_coupons), Icons.Rounded.ConfirmationNumber),
+        BottomNavItem("perfil", stringResource(R.string.a6_nav_profile), Icons.Rounded.Person, iconSize = 16.dp)
     )
     Column(
         modifier = Modifier
@@ -72,8 +89,9 @@ fun PassaNorteBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(23.dp),
+                .padding(horizontal = 8.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
@@ -112,7 +130,9 @@ private fun RowScope.BottomBarButton(
     Column(
         modifier = Modifier
             .weight(1f)
-            .clickable(
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
                 interactionSource = MutableInteractionSource(),
                 indication = null,
                 onClick = onClick
@@ -130,7 +150,7 @@ private fun RowScope.BottomBarButton(
         ) {
             Icon(
                 imageVector = item.icon,
-                contentDescription = item.label,
+                contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(item.iconSize)
             )
@@ -149,7 +169,7 @@ private fun RowScope.BottomBarButton(
             text = item.label,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.5.sp,
+            letterSpacing = 0.sp,
             color = if (selected) GreenPrimary else BodyText
         )
     }

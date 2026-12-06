@@ -1,5 +1,12 @@
 package br.edu.uea.passanorte.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import br.edu.uea.passanorte.ui.location.GpsLocator
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,21 +26,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Accessibility
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.HistoryEdu
-import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,21 +65,21 @@ import br.edu.uea.passanorte.data.EventOut
 import br.edu.uea.passanorte.data.ScheduleWindow
 import br.edu.uea.passanorte.data.TouristSpotDetail
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
+import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
 import br.edu.uea.passanorte.ui.theme.DividerBlue
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
-import br.edu.uea.passanorte.ui.theme.MutedText
+import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.NavyText
 import br.edu.uea.passanorte.ui.viewmodels.SpotDetailViewModel
 import coil.compose.AsyncImage
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Orange = Color(0xFFFE932C)
-private val OrangeDarkText = Color(0xFF663500)
 private val BlueLink = Color(0xFF006194)
 private val MintSoft = Color(0x4D68DBA9)
 private val MintSoft30 = Color(0x4D68DBA9)
@@ -87,26 +92,31 @@ private val DIAS_SEMANA = listOf(
 
 private val HERO_FALLBACK = R.drawable.detalhe_hero
 
-private fun formatarData(iso: String?): String? {
-    if (iso.isNullOrEmpty()) return null
-    val clean = iso.removeSuffix("Z").substringBefore('.')
-    return try {
-        LocalDateTime.parse(clean)
-            .format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
-    } catch (e: Exception) {
-        null
-    }
+private fun formatarData(iso: String?, timezone: String): String? {
+    val value = iso ?: return null
+    return runCatching {
+        OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.of(timezone))
+            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+    }.getOrNull()
 }
 
 private fun formatarPreco(valor: Double?): String = when {
-    valor == null || valor <= 0.0 -> "Entrada gratuita"
+    valor == null -> "Preço não informado"
+    valor == 0.0 -> "Entrada gratuita"
     else -> "Ingresso: " + String.format(Locale("pt", "BR"), "R$ %,.2f", valor)
 }
 
-private fun janelaTexto(j: ScheduleWindow): String = when {
-    j.allDay -> "Aberto 24h"
-    j.opensAt != null && j.closesAt != null -> "${j.opensAt} às ${j.closesAt}"
-    else -> "Fechado"
+internal fun spotStatusLabel(status: String): String = when (status) {
+    "open" -> "Aberto"
+    "temporarily_closed" -> "Fechado temporariamente"
+    "permanently_closed" -> "Fechado permanentemente"
+    else -> "Status não informado"
+}
+
+private fun janelaTexto(janela: ScheduleWindow): String = when {
+    janela.allDay -> "Aberto 24 h"
+    janela.opensAt != null && janela.closesAt != null -> "${janela.opensAt} às ${janela.closesAt}"
+    else -> "Horário não informado"
 }
 
 @Composable
@@ -153,13 +163,16 @@ fun DetalhePontoScreen(navController: NavHostController, spotId: String?) {
                     .background(AppBackground),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = state.errorMessage ?: "Não foi possível carregar este ponto.",
-                    fontSize = 13.sp,
-                    color = ErrorRed,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = state.errorMessage ?: "Não foi possível carregar este ponto.",
+                        fontSize = 13.sp,
+                        color = ErrorRed,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    TextButton(onClick = { viewModel.load(spotId) }) { Text("Tentar novamente") }
+                }
             }
         else -> {
             val spot = state.spot ?: return
@@ -181,19 +194,17 @@ fun DetalhePontoScreen(navController: NavHostController, spotId: String?) {
                         onBack = { navController.popBackStack() }
                     )
                     TitleBlock(spot)
-                    CheckinCard { navController.navigate(Routes.checkin(spot.id)) }
+                    if (spot.status == "open") {
+                        CheckinCard { navController.navigate(Routes.checkin(spot.id)) }
+                    }
                     HorariosCard(spot)
-                    ComoChegarSection()
+                    ComoChegarSection(spot.latitude, spot.longitude, spot.mapsUrl)
                     HistoriaSection(spot.description)
-                    EventosSection(spot.events)
+                    EventosSection(spot.events, spot.timezone)
                     Spacer(Modifier.height(16.dp))
                 }
                 PassaNorteBottomBar(currentRoute = Routes.DETALHE) { route ->
-                    navController.navigate(route) {
-                        popUpTo(Routes.HOME) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navController.navigateFromBottomBar(route)
                 }
             }
         }
@@ -313,28 +324,13 @@ private fun HeroSection(
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (visited) GreenPrimary else Orange,
-                    shadowElevation = 1.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Approval,
-                            contentDescription = null,
-                            tint = if (visited) Color(0xFF002114) else OrangeDarkText,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
+                if (visited) {
+                    Surface(shape = RoundedCornerShape(50), color = Mint) {
                         Text(
-                            text = if (visited) "Carimbo coletado ✓" else "Vale Carimbo",
+                            text = "Visita registrada",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 16.sp,
-                            color = if (visited) Color(0xFF002114) else OrangeDarkText
+                            color = NavyText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -408,7 +404,7 @@ private fun CheckinCard(onCheckin: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Selo Presencial",
+                            text = "Check-in presencial",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 24.sp,
@@ -471,7 +467,8 @@ private fun CheckinCard(onCheckin: () -> Unit) {
 
 @Composable
 private fun HorariosCard(spot: TouristSpotDetail) {
-    val aberto = spot.status == "open"
+    val statusColor = if (spot.status == "open") GreenPrimary else BodyText
+    val byDay = spot.schedule.groupBy { it.dayOfWeek }
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -484,210 +481,98 @@ private fun HorariosCard(spot: TouristSpotDetail) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp)) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                                .background(
-                                    (if (aberto) GreenPrimary else MutedText).copy(alpha = 0.25f)
-                                )
-                        )
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .align(Alignment.Center)
-                                .clip(CircleShape)
-                                .background(if (aberto) GreenPrimary else MutedText)
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (aberto) "Aberto agora" else "Fechado",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 24.sp,
-                        letterSpacing = 0.15.sp,
-                        color = if (aberto) GreenPrimary else MutedText
-                    )
-                }
-            }
-            if (spot.schedule.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = FieldBlue
-                ) {
+            Text(
+                text = spotStatusLabel(spot.status),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = statusColor,
+            )
+            Text(
+                text = "Horários de funcionamento",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = NavyText,
+            )
+            if (byDay.isEmpty()) {
+                Text("Horários não informados.", color = BodyText)
+            } else {
+                Text("Fuso: ${spot.timezone}", fontSize = 12.sp, color = BodyText)
+                Surface(shape = RoundedCornerShape(16.dp), color = FieldBlue) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        spot.schedule
-                            .sortedBy { it.dayOfWeek % 7 }
-                            .forEach { janela ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                        for (day in (1..6).toList() + 0) {
+                            val windows = byDay[day].orEmpty().sortedBy { it.opensAt }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    DIAS_SEMANA[day],
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 14.sp,
+                                    color = NavyText,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End,
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Rounded.Schedule,
-                                            contentDescription = null,
-                                            tint = NavyText,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = DIAS_SEMANA.getOrNull(
-                                                janela.dayOfWeek % 7
-                                            ) ?: "",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            lineHeight = 20.sp,
-                                            letterSpacing = 0.5.sp,
-                                            color = NavyText
-                                        )
+                                    if (windows.isEmpty()) {
+                                        Text("Sem horário cadastrado", fontSize = 14.sp, color = BodyText)
+                                    } else {
+                                        windows.forEach { window ->
+                                            Text(janelaTexto(window), fontSize = 14.sp, color = BlueLink)
+                                        }
                                     }
-                                    Text(
-                                        text = janelaTexto(janela),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 20.sp,
-                                        letterSpacing = 0.5.sp,
-                                        color = BlueLink
-                                    )
                                 }
                             }
+                        }
                     }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FeatureChip(icon = { Icon(Icons.Rounded.Accessibility, null, tint = BodyText, modifier = Modifier.size(16.dp)) }, label = "Acessibilidade\nTotal", modifier = Modifier.weight(1f))
-                FeatureChip(icon = { Icon(Icons.Rounded.Air, null, tint = BodyText, modifier = Modifier.size(16.dp)) }, label = "Climatizado", modifier = Modifier.weight(1f))
-                FeatureChip(icon = { Icon(Icons.Rounded.HistoryEdu, null, tint = BodyText, modifier = Modifier.size(16.dp)) }, label = "Sem Flash", modifier = Modifier.weight(1f))
+                if (spot.status != "open") {
+                    Text("A condição de fechamento prevalece sobre a agenda cadastrada.", fontSize = 12.sp, color = BodyText)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FeatureChip(icon: @Composable () -> Unit, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = FieldBlue,
-        modifier = modifier
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 8.dp)
-        ) {
-            icon()
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                lineHeight = 13.75.sp,
-                letterSpacing = 0.5.sp,
-                color = BodyText,
-                textAlign = TextAlign.Center
-            )
+private fun ComoChegarSection(latitude: Double, longitude: Double, directionsUrl: String) {
+    val mapsUrl = Uri.parse("https://www.google.com/maps/search/").buildUpon()
+        .appendQueryParameter("api", "1")
+        .appendQueryParameter("query", "$latitude,$longitude")
+        .build().toString()
+    val handler = LocalUriHandler.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var openingDirections by remember { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        TextButton(onClick = { failed = runCatching { handler.openUri(mapsUrl) }.isFailure }) {
+            Text("Abrir no mapa")
         }
-    }
-}
-
-@Composable
-private fun ComoChegarSection() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.Navigation,
-                    contentDescription = null,
-                    tint = NavyText,
-                    modifier = Modifier.size(17.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Como Chegar (Atalhos Rápidos)",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 24.sp,
-                    letterSpacing = 0.15.sp,
-                    color = NavyText
-                )
+        TextButton(enabled = !openingDirections, onClick = {
+            openingDirections = true
+            scope.launch {
+                try {
+                    val position = withTimeoutOrNull(2_000) { GpsLocator.current(context) }
+                    val url = position?.let {
+                        Uri.parse(directionsUrl).buildUpon()
+                            .appendQueryParameter("origin", "${it.latitude},${it.longitude}")
+                            .build().toString()
+                    } ?: directionsUrl
+                    failed = runCatching { handler.openUri(url) }.isFailure
+                } finally {
+                    openingDirections = false
+                }
             }
-            Text(
-                text = "Ao vivo",
-                fontSize = 11.sp,
-                letterSpacing = 0.5.sp,
-                color = BodyText
-            )
+        }) {
+            Text("Traçar trajeto no Google Maps")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TransportCard(icon = { Icon(Icons.Rounded.Navigation, null, tint = BlueLink, modifier = Modifier.size(17.dp)) }, nome = "Maps", detalhe = "1,2 km • 5m", modifier = Modifier.weight(1f))
-            TransportCard(icon = { Text("🚗", fontSize = 17.sp) }, nome = "Uber", detalhe = "~R$ 14 (4m)", modifier = Modifier.weight(1f))
-            TransportCard(icon = { Text("🚕", fontSize = 17.sp) }, nome = "99 Pop", detalhe = "~R$ 12 (Perto)", modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun TransportCard(
-    icon: @Composable () -> Unit,
-    nome: String,
-    detalhe: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = Color.White,
-        shadowElevation = 1.dp,
-        modifier = modifier
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(12.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = DividerBlue,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                icon()
-            }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = nome,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 16.sp,
-                color = NavyText
-            )
-            Text(
-                text = detalhe,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = BodyText
-            )
-        }
+        Text("O trajeto segue as vias do mapa. O check-in mede a distância em linha reta.")
+        if (failed) Text("Não foi possível abrir o Google Maps ou o navegador.")
     }
 }
 
@@ -726,7 +611,7 @@ private fun HistoriaSection(descricao: String) {
 }
 
 @Composable
-private fun EventosSection(eventos: List<EventOut>) {
+private fun EventosSection(eventos: List<EventOut>, timezone: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -764,15 +649,16 @@ private fun EventosSection(eventos: List<EventOut>) {
                 color = BodyText
             )
         } else {
-            eventos.forEach { evento -> EventoDetalheCard(evento) }
+            eventos.forEach { evento -> EventoDetalheCard(evento, timezone) }
         }
     }
 }
 
 @Composable
-private fun EventoDetalheCard(evento: EventOut) {
-    val quando = formatarData(evento.startsAt ?: evento.occursAt)
-    val gratuito = evento.ticketPrice == null || evento.ticketPrice <= 0.0
+internal fun EventoDetalheCard(evento: EventOut, timezone: String = "America/Manaus") {
+    val quando = formatarData(evento.startsAt ?: evento.occursAt, timezone)
+    val fim = formatarData(evento.endsAt, timezone)
+    val gratuito = evento.ticketPrice == 0.0
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -805,7 +691,7 @@ private fun EventoDetalheCard(evento: EventOut) {
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = quando,
+                                text = "Início: $quando",
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 color = BodyText
@@ -826,6 +712,9 @@ private fun EventoDetalheCard(evento: EventOut) {
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
+            }
+            if (fim != null) {
+                Text("Término: $fim", fontSize = 12.sp, color = BodyText)
             }
             Text(
                 text = evento.description,

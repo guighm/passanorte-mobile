@@ -1,6 +1,5 @@
 package br.edu.uea.passanorte.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +24,6 @@ import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
@@ -50,13 +47,7 @@ import br.edu.uea.passanorte.ui.viewmodels.AuthViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -65,25 +56,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
 import br.edu.uea.passanorte.ui.components.PillTextField
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
-import br.edu.uea.passanorte.ui.theme.CompassBrown
 import br.edu.uea.passanorte.ui.theme.DividerBlue
-import br.edu.uea.passanorte.ui.theme.FieldBlue
-import br.edu.uea.passanorte.ui.theme.GovBrBlue
 import br.edu.uea.passanorte.ui.theme.GreenDeep
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
-import br.edu.uea.passanorte.ui.theme.LogoRing
 import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.MutedText
 import br.edu.uea.passanorte.ui.theme.NavyText
 
 @Composable
 fun LoginScreen(navController: NavHostController) {
-    var identifier by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var rememberMe by rememberSaveable { mutableStateOf(true) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
@@ -107,8 +93,6 @@ fun LoginScreen(navController: NavHostController) {
                 .padding(top = 16.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OfficialStampBadge()
-            Spacer(Modifier.height(16.dp))
             BadgePill()
             Spacer(Modifier.height(8.dp))
             Text(
@@ -122,7 +106,7 @@ fun LoginScreen(navController: NavHostController) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Bem-vindo de volta, explorador! Acesse seus selos e rotas amazônicas.",
+                text = "Bem-vindo de volta! Descubra pontos turísticos e acompanhe suas rotas.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = BodyText,
@@ -132,8 +116,8 @@ fun LoginScreen(navController: NavHostController) {
         }
 
         AuthenticationCard(
-            identifier = identifier,
-            onIdentifierChange = { identifier = it },
+            email = email,
+            onEmailChange = { email = it },
             password = password,
             onPasswordChange = { password = it },
             showPassword = showPassword,
@@ -143,13 +127,12 @@ fun LoginScreen(navController: NavHostController) {
             loading = loggingIn,
             errorMessage = authError,
             onLogin = {
-                authViewModel.login(identifier, password) {
+                authViewModel.login(email, password) {
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
                 }
-            },
-            onCadastro = { navController.navigate(Routes.CADASTRO) }
+            }
         )
 
         Spacer(Modifier.height(24.dp))
@@ -182,7 +165,7 @@ fun LoginScreen(navController: NavHostController) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Cadastrar novo passaporte",
+                        text = "Criar conta",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = GreenPrimary
@@ -237,59 +220,6 @@ fun LoginScreen(navController: NavHostController) {
 }
 
 @Composable
-private fun OfficialStampBadge() {
-    Box {
-        Box(
-            modifier = Modifier
-                .size(128.dp)
-                // Ambient organic glow aura (Figma 1:1186): círculo mint esfumado
-                // atrás do carimbo, desenhado sem afetar o layout.
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Mint.copy(alpha = 0.35f), Mint.copy(alpha = 0f)),
-                            center = Offset(
-                                x = size.width / 2f - 12.dp.toPx(),
-                                y = size.height / 2f - 8.dp.toPx()
-                            ),
-                            radius = 96.dp.toPx()
-                        )
-                    )
-                }
-                .clip(CircleShape)
-                .background(LogoRing)
-                .shadow(4.dp, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.login_stamp),
-                contentDescription = "PassaNorte",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 4.dp, y = 4.dp)
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(CompassBrown),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.Explore,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-    }
-}
-
-@Composable
 private fun BadgePill() {
     Surface(
         shape = RoundedCornerShape(50),
@@ -320,8 +250,8 @@ private fun BadgePill() {
 
 @Composable
 private fun AuthenticationCard(
-    identifier: String,
-    onIdentifierChange: (String) -> Unit,
+    email: String,
+    onEmailChange: (String) -> Unit,
     password: String,
     onPasswordChange: (String) -> Unit,
     showPassword: Boolean,
@@ -330,8 +260,7 @@ private fun AuthenticationCard(
     onRememberMeChange: (Boolean) -> Unit,
     loading: Boolean,
     errorMessage: String?,
-    onLogin: () -> Unit,
-    onCadastro: () -> Unit
+    onLogin: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
@@ -341,7 +270,7 @@ private fun AuthenticationCard(
     ) {
         Column(Modifier.padding(24.dp)) {
             Text(
-                text = "E-mail, CPF ou Passaporte",
+                text = "E-mail",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp,
@@ -360,9 +289,10 @@ private fun AuthenticationCard(
                 )
             }
             PillTextField(
-                value = identifier,
-                onValueChange = onIdentifierChange,
+                value = email,
+                onValueChange = onEmailChange,
                 placeholder = "viajante@passanorte.br",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 leading = {
                     Icon(
                         Icons.Rounded.Badge,
@@ -385,6 +315,7 @@ private fun AuthenticationCard(
                 value = password,
                 onValueChange = onPasswordChange,
                 placeholder = "••••••••",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (showPassword) VisualTransformation.None
                 else PasswordVisualTransformation(),
                 leading = {
@@ -469,7 +400,7 @@ private fun AuthenticationCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Abrindo passaporte…",
+                        text = "Entrando…",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -481,97 +412,10 @@ private fun AuthenticationCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Acessar meu Passaporte",
+                        text = "Entrar",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(DividerBlue)
-                )
-                Column(
-                    modifier = Modifier.padding(start = 12.dp, end = 27.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = "OU",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.55.sp,
-                        color = MutedText
-                    )
-                    Text(
-                        text = "CONTINUE",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.55.sp,
-                        color = MutedText
-                    )
-                    Text(
-                        text = "COM",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.55.sp,
-                        color = MutedText
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = FieldBlue,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clickable { },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "gov.br",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = GovBrBlue
-                    )
-                }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = FieldBlue,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clickable { },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_google_g),
-                        contentDescription = "Google",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = FieldBlue,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clickable { },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_social_id),
-                        contentDescription = "ID",
-                        modifier = Modifier.size(width = 14.dp, height = 18.dp)
-                    )
-                }
                 }
             }
         }

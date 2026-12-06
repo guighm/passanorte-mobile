@@ -1,10 +1,11 @@
 package br.edu.uea.passanorte.data
 
 import kotlinx.serialization.Serializable
-import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -21,7 +22,7 @@ interface AuthApi {
     @POST("api/v1/session/refresh")
     suspend fun refresh(@Body body: RefreshRequest): TokenResponse
 
-    @DELETE("api/v1/session")
+    @HTTP(method = "DELETE", path = "api/v1/session", hasBody = true)
     suspend fun logout(@Body body: RefreshRequest)
 
     @GET("api/v1/me")
@@ -64,6 +65,12 @@ interface CatalogApi {
 }
 
 interface GamificationApi {
+    @GET("api/v1/reward-operations/{operation_id}")
+    suspend fun rewardOperation(@Path("operation_id") operationId: String): RewardOperation
+
+    @POST("api/v1/reward-operations/{operation_id}/retry")
+    suspend fun retryReward(@Path("operation_id") operationId: String): RewardOperation
+
     @POST("api/v1/visits")
     suspend fun checkin(@Body body: VisitCreate): VisitResult
 
@@ -76,8 +83,8 @@ interface GamificationApi {
     @POST("api/v1/routes/{route_id}/enrollments")
     suspend fun enroll(@Path("route_id") routeId: String): Enrollment
 
-    @DELETE("api/v1/routes/{route_id}/enrollments")
-    suspend fun withdraw(@Path("route_id") routeId: String): Response<Unit>
+    @DELETE("api/v1/enrollments/{route_id}")
+    suspend fun withdraw(@Path("route_id") routeId: String)
 
     @GET("api/v1/enrollments")
     suspend fun enrollments(): ItemList<Enrollment>
@@ -87,6 +94,21 @@ interface GamificationApi {
 }
 
 interface BenefitsApi {
+    @GET("api/v1/coupons")
+    suspend fun coupons(): ItemList<Coupon>
+
+    @GET("api/v1/coupons/{coupon_id}")
+    suspend fun coupon(@Path("coupon_id") id: String): Coupon
+
+    @POST("api/v1/coupons/{coupon_id}/redemptions")
+    suspend fun redeem(
+        @Path("coupon_id") id: String,
+        @Header("Idempotency-Key") key: String,
+    ): CouponReceipt
+
+    @GET("api/v1/me/coupons")
+    suspend fun myCoupons(): ItemList<CouponReceipt>
+
     @GET("api/v1/me/balance")
     suspend fun balance(): BalanceResponse
 }
@@ -103,6 +125,18 @@ interface ChatApi {
 }
 
 interface NotificationsApi {
+    @GET("api/v1/notification-preferences")
+    suspend fun preferences(): NotificationPreferences
+
+    @PUT("api/v1/notification-preferences")
+    suspend fun updatePreferences(@Body preferences: NotificationPreferences): NotificationPreferences
+
+    @POST("api/v1/devices")
+    suspend fun register(@Body device: DeviceRegistration): RegisteredDevice
+
+    @DELETE("api/v1/devices/{id}")
+    suspend fun unregister(@Path("id") id: String)
+
     @GET("api/v1/notifications")
     suspend fun notifications(): ItemList<Notification>
 
@@ -111,9 +145,19 @@ interface NotificationsApi {
 }
 
 @Serializable
+data class NotificationPreferences(val enabled: Boolean)
+
+@Serializable
+data class DeviceRegistration(val token: String)
+
+@Serializable
+data class RegisteredDevice(val id: String)
+
+@Serializable
 data class Notification(
     val id: String,
     val kind: String,
+    val sourceId: String? = null,
     val title: String? = null,
     val body: String? = null,
     val createdAt: String? = null,
