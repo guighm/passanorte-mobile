@@ -1,0 +1,4 @@
+<resources>
+    <string name="ui_historico">History</string>
+    <string name="ui_historico_vazio">No completed routes or recorded visits.</string>
+</resources>

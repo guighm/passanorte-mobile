@@ -1,0 +1,4 @@
+<resources>
+    <string name="ui_historico">Histórico</string>
+    <string name="ui_historico_vazio">Nenhuma rota concluída ou visita registrada.</string>
+</resources>

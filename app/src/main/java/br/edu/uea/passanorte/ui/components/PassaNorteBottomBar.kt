@@ -1,5 +1,9 @@
 package br.edu.uea.passanorte.ui.components
 
+import br.edu.uea.passanorte.ui.theme.Mint
+import br.edu.uea.passanorte.ui.theme.GreenDeep
+import br.edu.uea.passanorte.ui.theme.DividerBlue
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import br.edu.uea.passanorte.R
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
@@ -8,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,23 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
-import br.edu.uea.passanorte.ui.theme.CompassBrown
-import br.edu.uea.passanorte.ui.theme.GreenPrimary
-
-// Figma Nav (1:1967): fundo translúcido, item ativo com pill rgba(0,133,93,0.2),
-// labels 11sp Medium, dot de notificação #904d00 e home-indicator 128x4.
-private val NavActivePill = Color(0xFF00855D).copy(alpha = 0.2f)
-private val NavBackground = AppBackground.copy(alpha = 0.9f)
-private val HomeIndicator = Color(0xFF0B1C30).copy(alpha = 0.2f)
 
 data class BottomNavItem(
     val route: String,
     val label: String,
     val icon: ImageVector,
-    val iconSize: Dp = 20.dp,
-    val showDot: Boolean = false
+    val iconSize: Dp = 22.dp
 )
 
 internal fun NavHostController.navigateFromBottomBar(route: String) {
@@ -74,7 +67,7 @@ fun PassaNorteBottomBar(
 ) {
     val items = listOf(
         BottomNavItem("home", stringResource(R.string.a6_nav_explore), Icons.Rounded.Explore, iconSize = 20.dp),
-        BottomNavItem("minhas_rotas", stringResource(R.string.a6_nav_routes), Icons.Rounded.Map, iconSize = 18.dp, showDot = true),
+        BottomNavItem("minhas_rotas", stringResource(R.string.a6_nav_routes), Icons.Rounded.Map, iconSize = 18.dp),
         BottomNavItem("guia_ia", stringResource(R.string.a6_nav_guide), Icons.Rounded.AutoAwesome, iconSize = 22.dp),
         BottomNavItem(Routes.CUPONS, stringResource(R.string.a6_nav_coupons), Icons.Rounded.ConfirmationNumber),
         BottomNavItem("perfil", stringResource(R.string.a6_nav_profile), Icons.Rounded.Person, iconSize = 16.dp)
@@ -82,13 +75,14 @@ fun PassaNorteBottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(NavBackground)
+            .background(AppSurface)
             .navigationBarsPadding()
     ) {
+        HorizontalDivider(color = DividerBlue)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(80.dp)
+                .height(72.dp)
                 .padding(horizontal = 8.dp)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -102,21 +96,6 @@ fun PassaNorteBottomBar(
                 )
             }
         }
-        // Home indicator (1:1994)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .padding(bottom = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 128.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(HomeIndicator)
-            )
-        }
     }
 }
 
@@ -126,15 +105,13 @@ private fun RowScope.BottomBarButton(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) GreenPrimary else BodyText
+    val tint = if (selected) GreenDeep else BodyText
     Column(
         modifier = Modifier
             .weight(1f)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
-                interactionSource = MutableInteractionSource(),
-                indication = null,
                 onClick = onClick
             )
             .padding(vertical = 4.dp),
@@ -145,7 +122,7 @@ private fun RowScope.BottomBarButton(
             modifier = Modifier
                 .size(width = 64.dp, height = 32.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) NavActivePill else Color.Transparent),
+                .background(if (selected) Mint else Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -154,23 +131,13 @@ private fun RowScope.BottomBarButton(
                 tint = tint,
                 modifier = Modifier.size(item.iconSize)
             )
-            if (item.showDot) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-6).dp, y = 2.dp)
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(CompassBrown)
-                )
-            }
         }
         Text(
             text = item.label,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.sp,
-            color = if (selected) GreenPrimary else BodyText
+            color = if (selected) GreenDeep else BodyText
         )
     }
 }

@@ -14,9 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -53,7 +51,7 @@ fun PillTextField(
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
                 visualTransformation = visualTransformation,
-                textStyle = TextStyle(
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Normal,
                     letterSpacing = 0.5.sp,
@@ -69,7 +67,7 @@ fun PillTextField(
                         text = placeholder,
                         fontSize = 16.sp,
                         letterSpacing = 0.5.sp,
-                        color = MutedText.copy(alpha = 0.7f)
+                        color = MutedText
                     )
                 } else {
                     innerTextField()
@@ -95,7 +93,7 @@ fun LabeledPillTextField(
         Text(
             text = label,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.5.sp,
             color = MutedText,
             modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)

@@ -1,5 +1,10 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.ui.localizedName
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.ui.theme.OnSun
+import br.edu.uea.passanorte.ui.theme.Sun
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,7 +47,6 @@ import androidx.compose.material.icons.rounded.GpsOff
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -91,7 +95,7 @@ import br.edu.uea.passanorte.ui.viewmodels.CheckinViewModel
 import coil.compose.AsyncImage
 
 private val OnlineGreen = Color(0xFF00855D)
-private val DarkOverlay = Color(0xFF213145)
+private val DarkOverlay = Color(0xFF104552)
 private val OutOfPerimeter = Color(0xFFB45309)
 private val RejectionAmber = Color(0xFFFFF3E0)
 private val RejectionAmberText = Color(0xFF92400E)
@@ -181,7 +185,7 @@ fun CheckinScreen(navController: NavHostController, spotId: String?) {
                 state.affectedRoutes.forEach { route -> ProgressCard(route) }
                 state.newCompletions.forEach { route ->
                     TextButton(onClick = { navController.navigate(Routes.conclusao(route.routeId)) }) {
-                        Text("Rota concluída: ${route.routeName}")
+                        Text(AppLanguage.text(R.string.ui_rota_concluida_2, route.routeName))
                     }
                 }
                 ErrorCards(
@@ -212,7 +216,7 @@ fun CheckinScreen(navController: NavHostController, spotId: String?) {
 
 private fun formatDistance(distance: Double?): String = when {
     distance == null -> "—"
-    distance >= 1000 -> "%.1f km".format(distance / 1000)
+    distance >= 1000 -> String.format(AppLanguage.locale(), "%.1f km", distance / 1000)
     else -> "${distance.toInt()} m"
 }
 
@@ -229,7 +233,7 @@ private fun Header() {
         Image(
             painter = painterResource(R.drawable.logo_passanorte),
             contentDescription = "PassaNorte",
-            modifier = Modifier.size(width = 59.dp, height = 32.dp)
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(8.dp))
         Column {
@@ -242,42 +246,24 @@ private fun Header() {
                 color = NavyText
             )
             Text(
-                text = "Perfil",
+                text = AppLanguage.text(R.string.ui_perfil),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = GreenPrimary
             )
         }
         Spacer(Modifier.weight(1f))
-        Box {
-            Icon(
-                Icons.Rounded.NotificationsNone,
-                contentDescription = "Notificações",
-                tint = NavyText,
-                modifier = Modifier
-                    .size(44.dp)
-                    .padding(12.dp)
-            )
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(CompassBrown)
-            )
-        }
         Box(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFD3E4FE))
+                .background(DividerBlue)
                 .padding(2.dp)
         ) {
             Image(
                 painter = painterResource(R.drawable.profile_marina),
-                contentDescription = "Perfil",
+                contentDescription = AppLanguage.text(R.string.ui_perfil),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -308,9 +294,9 @@ private fun SubHeader(state: CheckinUiState, onVoltar: () -> Unit) {
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = "Voltar ao Ponto",
+                text = AppLanguage.text(R.string.ui_voltar_ao_ponto),
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 20.sp,
                 letterSpacing = 0.1.sp,
                 color = GreenPrimary
@@ -336,12 +322,12 @@ private fun SubHeader(state: CheckinUiState, onVoltar: () -> Unit) {
                 Text(
                     text = if (hasGps) {
                         val accuracy = state.position?.accuracyM
-                        if (accuracy != null) "GPS Ativo (±${accuracy.toInt()}m)" else "GPS Ativo"
+                        if (accuracy != null) AppLanguage.text(R.string.ui_gps_ativo_m, accuracy.toInt()) else AppLanguage.text(R.string.ui_gps_ativo)
                     } else {
-                        if (state.locating) "Buscando sinal…" else "Sem localização"
+                        if (state.locating) AppLanguage.text(R.string.ui_buscando_sinal) else AppLanguage.text(R.string.ui_sem_localizacao)
                     },
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
                     letterSpacing = (-0.275).sp,
                     color = if (hasGps) BodyText else MutedText
@@ -355,7 +341,7 @@ private fun SubHeader(state: CheckinUiState, onVoltar: () -> Unit) {
 private fun TituloSection() {
     Column(Modifier.fillMaxWidth()) {
         Text(
-            text = "Check-in de Visitação",
+            text = AppLanguage.text(R.string.ui_check_in_de_visitacao),
             fontSize = 28.sp,
             fontWeight = FontWeight.SemiBold,
             lineHeight = 36.sp,
@@ -364,7 +350,7 @@ private fun TituloSection() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Confirme sua localização para registrar a visita.",
+            text = AppLanguage.text(R.string.ui_confirme_sua_localizacao_para_registrar_a_visita),
             fontSize = 14.sp,
             lineHeight = 20.sp,
             letterSpacing = 0.25.sp,
@@ -381,10 +367,10 @@ private fun LocationCard(
     distanceM: Double?,
     inside: Boolean,
 ) {
-    val category = spot?.categories?.firstOrNull()?.name
+    val category = spot?.categories?.firstOrNull()?.localizedName()
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -404,7 +390,7 @@ private fun LocationCard(
                 } else {
                     Image(
                         painter = painterResource(R.drawable.checkin_hero),
-                        contentDescription = spot?.name ?: "Ponto turístico",
+                        contentDescription = spot?.name ?: AppLanguage.text(R.string.ui_ponto_turistico),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -431,7 +417,7 @@ private fun LocationCard(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (category != null) "PONTO TURÍSTICO • ${category.uppercase()}" else "PONTO TURÍSTICO",
+                            text = if (category != null) AppLanguage.text(R.string.ui_ponto_turistico_4, category.uppercase()) else AppLanguage.text(R.string.ui_ponto_turistico_3),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 16.sp,
@@ -439,7 +425,7 @@ private fun LocationCard(
                             color = Mint
                         )
                         Text(
-                            text = spot?.name ?: "Carregando ponto…",
+                            text = spot?.name ?: AppLanguage.text(R.string.ui_carregando_ponto),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 27.5.sp,
@@ -486,10 +472,10 @@ private fun LocationCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = when {
-                                locating -> "Buscando sinal de GPS…"
-                                position == null -> "Sem localização"
-                                inside -> "Dentro do Perímetro Seguro"
-                                else -> "Fora do Perímetro Seguro"
+                                locating -> AppLanguage.text(R.string.ui_buscando_sinal_de_gps)
+                                position == null -> AppLanguage.text(R.string.ui_sem_localizacao)
+                                inside -> AppLanguage.text(R.string.ui_dentro_do_perimetro_seguro)
+                                else -> AppLanguage.text(R.string.ui_fora_do_perimetro_seguro)
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -504,22 +490,22 @@ private fun LocationCard(
                         if (position != null) {
                             Text(
                                 text = buildAnnotatedString {
-                                    append("Raio de validação: ${spot?.toleranceRadiusM ?: 100}m • ")
+                                    append(AppLanguage.text(R.string.ui_raio_de_validacao_m, spot?.toleranceRadiusM ?: 100))
                                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (inside) NavyText else OutOfPerimeter)) {
-                                        append("Você está a ${formatDistance(distanceM)}")
+                                        append(AppLanguage.text(R.string.ui_voce_esta_a, formatDistance(distanceM)))
                                     }
                                 },
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 lineHeight = 16.sp,
                                 letterSpacing = 0.5.sp,
                                 color = BodyText
                             )
                         } else {
                             Text(
-                                text = "Ative o GPS e aguarde um fix para validar a presença.",
+                                text = AppLanguage.text(R.string.ui_ative_o_gps_e_aguarde_um_fix),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 lineHeight = 16.sp,
                                 letterSpacing = 0.5.sp,
                                 color = MutedText
@@ -553,10 +539,10 @@ private fun LocationCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = when {
-                                    locating -> "Aguardando"
-                                    position == null -> "Indisponível"
-                                    inside -> "Pronto"
-                                    else -> "Fora do perímetro"
+                                    locating -> AppLanguage.text(R.string.ui_aguardando)
+                                    position == null -> AppLanguage.text(R.string.ui_indisponivel)
+                                    inside -> AppLanguage.text(R.string.ui_pronto)
+                                    else -> AppLanguage.text(R.string.ui_fora_do_perimetro)
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -587,7 +573,7 @@ private fun ValidationModule(
     val success = result?.status == "validated"
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -640,9 +626,9 @@ private fun ValidationModule(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = when {
-                                        position != null -> "GEOFENCING ATIVO"
-                                        locating -> "BUSCANDO GPS"
-                                        else -> "SEM LOCALIZAÇÃO"
+                                        position != null -> AppLanguage.text(R.string.ui_geofencing_ativo)
+                                        locating -> AppLanguage.text(R.string.ui_buscando_gps)
+                                        else -> AppLanguage.text(R.string.ui_sem_localizacao_2)
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -664,15 +650,15 @@ private fun ValidationModule(
                             }
                             Text(
                                 text = when {
-                                    submitting -> "Registrando visita..."
-                                    locating -> "Aguardando sinal de GPS para validar a presença..."
-                                    position == null -> "Atualize a localização para validar a presença."
-                                    result?.alreadyVisited == true -> "Visita já registrada."
-                                    success -> "Visita registrada."
-                                    else -> "Validando presença no perímetro (${spot?.toleranceRadiusM ?: 100}m) via GPS..."
+                                    submitting -> AppLanguage.text(R.string.ui_registrando_visita)
+                                    locating -> AppLanguage.text(R.string.ui_aguardando_sinal_de_gps_para_validar_a)
+                                    position == null -> AppLanguage.text(R.string.ui_atualize_a_localizacao_para_validar_a_presenca)
+                                    result?.alreadyVisited == true -> AppLanguage.text(R.string.ui_visita_ja_registrada)
+                                    success -> AppLanguage.text(R.string.ui_visita_registrada)
+                                    else -> AppLanguage.text(R.string.ui_validando_presenca_no_perimetro_m_via_gps, spot?.toleranceRadiusM ?: 100)
                                 },
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 lineHeight = 16.sp,
                                 letterSpacing = 0.25.sp,
                                 color = NavyText
@@ -755,7 +741,7 @@ private fun ProgressCard(route: Enrollment) {
     val total = route.visited.size + route.pending.size
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -789,7 +775,7 @@ private fun ProgressCard(route: Enrollment) {
                     color = GreenPrimary.copy(alpha = 0.1f)
                 ) {
                     Text(
-                        text = "${route.percent.toInt()}% Concluído",
+                        text = AppLanguage.text(R.string.ui_concluido, route.percent.toInt()),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 16.sp,
@@ -814,9 +800,9 @@ private fun ProgressCard(route: Enrollment) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${route.visited.size} de $total pontos visitados",
+                    text = AppLanguage.text(R.string.ui_de_pontos_visitados, route.visited.size, total),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
                     letterSpacing = 0.5.sp,
                     color = BodyText
@@ -861,7 +847,7 @@ private fun ProgressCard(route: Enrollment) {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = if (route.pending.isEmpty()) "Rota concluída!" else "Próximo destino",
+                            text = if (route.pending.isEmpty()) AppLanguage.text(R.string.ui_rota_concluida) else AppLanguage.text(R.string.ui_proximo_destino),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             lineHeight = 16.sp,
@@ -870,9 +856,9 @@ private fun ProgressCard(route: Enrollment) {
                         )
                         Text(
                             text = if (route.pending.isEmpty()) {
-                                "Todos os pontos desta rota foram visitados."
+                                AppLanguage.text(R.string.ui_todos_os_pontos_desta_rota_foram_visitados)
                             } else {
-                                "Faltam ${route.pending.size} ponto(s) para concluir a rota."
+                                AppLanguage.text(R.string.ui_faltam_ponto_s_para_concluir_a_rota, route.pending.size)
                             },
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
@@ -894,6 +880,7 @@ private fun ActionButtons(
     canSavePoint: Boolean,
     onSavePoint: () -> Unit,
 ) {
+    val actionText = if (enabled) OnSun else BodyText
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -902,7 +889,7 @@ private fun ActionButtons(
     ) {
         Surface(
             shape = RoundedCornerShape(50),
-            color = GreenPrimary.copy(alpha = if (enabled) 1f else 0.45f),
+            color = if (enabled) Sun else FieldBlue,
             shadowElevation = if (enabled) 2.dp else 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -913,7 +900,7 @@ private fun ActionButtons(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (submitting) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = actionText,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp)
                         )
@@ -921,7 +908,7 @@ private fun ActionButtons(
                         Icon(
                             Icons.Rounded.Approval,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = actionText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -932,7 +919,7 @@ private fun ActionButtons(
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
                         letterSpacing = 0.1.sp,
-                        color = Color.White
+                        color = actionText
                     )
                 }
             }
@@ -955,9 +942,9 @@ private fun ActionButtons(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Salvar ponto em Minhas Rotas",
+                        text = AppLanguage.text(R.string.ui_salvar_ponto_em_minhas_rotas),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
                         letterSpacing = 0.1.sp,
                         color = NavyText

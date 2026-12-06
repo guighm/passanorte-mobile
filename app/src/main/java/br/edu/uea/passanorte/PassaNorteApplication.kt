@@ -16,6 +16,7 @@ class PassaNorteApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.initialize(this)
         container = AppContainer(this)
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             container.tokenStore.sessionIds.distinctUntilChanged().drop(1).collect {

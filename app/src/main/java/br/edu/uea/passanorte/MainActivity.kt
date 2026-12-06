@@ -1,5 +1,6 @@
 package br.edu.uea.passanorte
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -65,6 +66,10 @@ object Routes {
 
 class MainActivity : ComponentActivity() {
     private var pushIntent by mutableStateOf<Intent?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -83,7 +85,7 @@ class CouponsViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     redeeming = false,
                     message = result.fold(
-                        onSuccess = { "Cupom resgatado. Consulte Meus Cupons." },
+                        onSuccess = { AppLanguage.text(R.string.ui_cupom_resgatado_consulte_meus_cupons) },
                         onFailure = { error -> error.message },
                     ),
                 )

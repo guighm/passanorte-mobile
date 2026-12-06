@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
@@ -34,7 +36,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value is AuthState.Loading) return
         val address = email.trim()
         if (!Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
-            _state.value = AuthState.Failed("invalid_email", "Informe um e-mail válido.")
+            _state.value = AuthState.Failed("invalid_email", AppLanguage.text(R.string.ui_informe_um_e_mail_valido))
             return
         }
         _state.value = AuthState.Loading
@@ -70,7 +72,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val doc = cpf?.takeIf { it.isNotBlank() }
         val pssprt = passport?.takeIf { it.isNotBlank() }
         if (doc == null && pssprt == null) {
-            _state.value = AuthState.Failed("missing_document", "Informe CPF ou passaporte.")
+            _state.value = AuthState.Failed("missing_document", AppLanguage.text(R.string.ui_informe_cpf_ou_passaporte))
             return
         }
         _state.value = AuthState.Loading
@@ -101,20 +103,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     val feedback = when (failCode(e)) {
                         "validation_error" -> (e as? ApiError)?.invalidFields.orEmpty().mapNotNull { field ->
                             when (field) {
-                                "name", "surname" -> "nome"
-                                "email" -> "e-mail"
-                                "password" -> "senha"
-                                "phone" -> "telefone"
-                                "country_of_origin" -> "país"
-                                "cpf", "passport", "body" -> "documento"
-                                "consent_version", "accept_terms", "accept_privacy" -> "aceites"
-                                "category_ids" -> "interesses"
+                                "name", "surname" -> AppLanguage.text(R.string.registration_field_name)
+                                "email" -> AppLanguage.text(R.string.registration_field_email)
+                                "password" -> AppLanguage.text(R.string.registration_field_password)
+                                "phone" -> AppLanguage.text(R.string.registration_field_phone)
+                                "country_of_origin" -> AppLanguage.text(R.string.registration_field_country)
+                                "cpf", "passport", "body" -> AppLanguage.text(R.string.registration_field_document)
+                                "consent_version", "accept_terms", "accept_privacy" -> AppLanguage.text(R.string.registration_field_consent)
+                                "category_ids" -> AppLanguage.text(R.string.registration_field_interests)
                                 else -> null
                             }
                         }.distinct().joinToString(", ").let { fields ->
-                            if (fields.isEmpty()) "Confira os dados do cadastro." else "Confira os campos: $fields."
+                            if (fields.isEmpty()) AppLanguage.text(R.string.ui_confira_os_dados_do_cadastro) else AppLanguage.text(R.string.ui_confira_os_campos, fields)
                         }
-                        "duplicate_identity" -> "E-mail ou documento já cadastrado. Se a conta é sua, faça login."
+                        "duplicate_identity" -> AppLanguage.text(R.string.ui_e_mail_ou_documento_ja_cadastrado_se)
                         else -> message(e)
                     }
                     _state.value = AuthState.Failed(failCode(e), feedback)
@@ -146,7 +148,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun message(e: Throwable): String =
-        (e as? ApiError)?.message ?: "Não foi possível concluir. Verifique sua conexão."
+        (e as? ApiError)?.message ?: AppLanguage.text(R.string.ui_nao_foi_possivel_concluir_verifique_sua_conexao)
 
     private fun failCode(e: Throwable): String = (e as? ApiError)?.code ?: "unexpected"
 }

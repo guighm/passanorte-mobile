@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PassaNorte" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D1511</item>
+        <item name="android:colorAccent">#52A66F</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

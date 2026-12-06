@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import br.edu.uea.passanorte.data.SavedRoutePoint
 import br.edu.uea.passanorte.data.SavedRoutePoints
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +86,7 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
             val saved = result.getOrNull() == true
             _state.value = _state.value.copy(
                 savingPoint = false,
-                errorMessage = if (saved) null else errorText(result) ?: "Não foi possível salvar o ponto.",
+                errorMessage = if (saved) null else errorText(result) ?: AppLanguage.text(R.string.ui_nao_foi_possivel_salvar_o_ponto),
             )
             if (saved) onSaved()
         }
@@ -120,8 +122,8 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
                         _state.value = _state.value.copy(
                             distanceM = rejected.distanceM,
                             inside = false,
-                            rejectedMessage = "Você está a ${formatDistance(rejected.distanceM)} do ponto " +
-                                "(raio aceito de ${rejected.toleranceM ?: spot.toleranceRadiusM} m).",
+                            rejectedMessage = AppLanguage.text(R.string.ui_voce_esta_a_do_ponto, formatDistance(rejected.distanceM)) +
+                                AppLanguage.text(R.string.ui_raio_aceito_de_m, rejected.toleranceM ?: spot.toleranceRadiusM),
                         )
                         return@apiCall
                     }
@@ -161,23 +163,23 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
         if (!GpsLocator.hasPrecisePermission(app)) {
             _state.value = _state.value.copy(
                 locationMessage = if (GpsLocator.hasPermission(app))
-                    "A localização aproximada não é suficiente. Ative a localização precisa."
-                else "Permissão de localização negada. Autorize para marcar presença.",
+                    AppLanguage.text(R.string.ui_a_localizacao_aproximada_nao_e_suficiente_ative)
+                else AppLanguage.text(R.string.ui_permissao_de_localizacao_negada_autorize_para_marcar),
             )
             return
         }
-        _state.value = _state.value.copy(locating = true, locationMessage = "Buscando localização recente…")
+        _state.value = _state.value.copy(locating = true, locationMessage = AppLanguage.text(R.string.ui_buscando_localizacao_recente))
         locationJob = viewModelScope.launch {
             val pos = GpsLocator.current(app)
             _state.value = _state.value.copy(locating = false)
             val accuracy = pos?.accuracyM
             when {
                 pos == null -> _state.value = _state.value.copy(
-                    locationMessage = "GPS indisponível. Ative a localização e tente atualizar.",
+                    locationMessage = AppLanguage.text(R.string.ui_gps_indisponivel_ative_a_localizacao_e_tente),
                 )
                 accuracy == null || !accuracy.isFinite() || accuracy <= 0f ||
                     accuracy > spot.toleranceRadiusM -> _state.value = _state.value.copy(
-                    locationMessage = "Localização sem precisão suficiente. Tente em um local aberto.",
+                    locationMessage = AppLanguage.text(R.string.ui_localizacao_sem_precisao_suficiente_tente_em_um),
                 )
                 else -> {
                     val distance = haversine(pos.latitude, pos.longitude, spot.latitude, spot.longitude)
@@ -194,7 +196,7 @@ class CheckinViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun formatDistance(distance: Double?): String = when {
         distance == null -> "—"
-        distance >= 1000 -> "%.1f km".format(distance / 1000)
+        distance >= 1000 -> String.format(AppLanguage.locale(), "%.1f km", distance / 1000)
         else -> "${distance.toInt()} m"
     }
 

@@ -1,5 +1,19 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.ui.components.AttractionHistoryText
+import br.edu.uea.passanorte.ui.localizedName
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.ui.theme.GreenDeep
+import br.edu.uea.passanorte.ui.theme.DividerBlue
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import br.edu.uea.passanorte.ui.theme.OnSun
+import br.edu.uea.passanorte.ui.theme.Sun
+import br.edu.uea.passanorte.ui.theme.HeroBrush
+import br.edu.uea.passanorte.ui.theme.River
+import br.edu.uea.passanorte.ui.theme.OnGreenPrimary
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -77,7 +91,6 @@ import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
 import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
 import br.edu.uea.passanorte.ui.theme.BodyText
-import br.edu.uea.passanorte.ui.theme.CompassBrown
 import br.edu.uea.passanorte.ui.theme.FieldBlue
 import br.edu.uea.passanorte.ui.theme.GreenPrimary
 import br.edu.uea.passanorte.ui.theme.LogoRing
@@ -85,9 +98,9 @@ import br.edu.uea.passanorte.ui.theme.Mint
 import br.edu.uea.passanorte.ui.theme.NavyText
 
 private val EventGreen = Color(0xFF00855D)
-private val NightOverlay = Color(0xFF213145)
-private val CardOverlay = Color(0xB30B1C30)
-private val ProfileRing = Color(0xFFD3E4FE)
+private val NightOverlay = Color(0xFF153825)
+private val CardOverlay = Color(0xD9104552)
+
 
 private data class Ponto(
     val spotId: String = "",
@@ -107,21 +120,22 @@ private data class Ponto(
     val rodapeIcon: ImageVector
 )
 
+@Composable
 private fun TouristSpot.toPonto(distancia: String?): Ponto = Ponto(
     spotId = id,
     imageRes = R.drawable.ponto_teatro,
     imageUrl = imageUrl,
-    categoria = categories.firstOrNull()?.name ?: "Ponto Turístico",
-    distancia = distancia ?: "Toque para explorar",
+    categoria = categories.firstOrNull()?.localizedName() ?: AppLanguage.text(R.string.ui_ponto_turistico_2),
+    distancia = distancia ?: AppLanguage.text(R.string.ui_toque_para_explorar),
     nota = "",
     avaliacoes = "",
     nome = name,
     status = spotStatusLabel(status),
-    statusBg = if (status == "open") Mint.copy(alpha = 0.3f) else Color(0xFFFFDAD6),
+    statusBg = if (status == "open") Mint else MaterialTheme.colorScheme.errorContainer,
     statusDot = if (status == "open") GreenPrimary else Color(0xFFBA1A1A),
-    statusText = if (status == "open") GreenPrimary else Color(0xFF93000A),
+    statusText = if (status == "open") GreenDeep else MaterialTheme.colorScheme.onErrorContainer,
     descricao = description,
-    rodape = categories.joinToString(" • ") { it.name }.ifEmpty { "Ponto turístico de Manaus" },
+    rodape = categories.joinToString(" • ") { it.localizedName() }.ifEmpty { AppLanguage.text(R.string.ui_ponto_turistico_de_manaus) },
     rodapeIcon = Icons.Rounded.Explore
 )
 
@@ -137,7 +151,7 @@ fun HomeScreen(navController: NavHostController) {
 
     var filtroSelecionado by rememberSaveable { mutableStateOf(0) }
     val categoryIds = listOf<String?>(null) + state.categories.map { it.id }
-    val filtros = listOf("Todos") + state.categories.map { it.name }
+    val filtros = listOf(AppLanguage.text(R.string.ui_todos)) + state.categories.map { it.localizedName() }
     if (filtroSelecionado > filtros.lastIndex) filtroSelecionado = 0
 
     Box(
@@ -161,21 +175,22 @@ fun HomeScreen(navController: NavHostController) {
             EventAgenda(state.events) { navController.navigate(Routes.detalhe(it)) }
             SectionHeader()
             TextButton(onClick = { requestLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
-                Text("Usar minha localização")
+                Text(AppLanguage.text(R.string.ui_usar_minha_localizacao))
             }
             when {
-                state.loadingSpots -> Text("Carregando pontos…", modifier = Modifier.padding(horizontal = 16.dp))
+                state.loadingSpots -> Text(AppLanguage.text(R.string.ui_carregando_pontos), modifier = Modifier.padding(horizontal = 16.dp))
                 state.errorMessage != null -> {
                     Text(state.errorMessage.orEmpty(), modifier = Modifier.padding(horizontal = 16.dp))
-                    TextButton(onClick = { viewModel.reloadSpots() }) { Text("Tentar novamente") }
+                    TextButton(onClick = { viewModel.reloadSpots() }) { Text(AppLanguage.text(R.string.ui_tentar_novamente)) }
                 }
-                state.spots.isEmpty() -> Text("Nenhum ponto encontrado.", modifier = Modifier.padding(horizontal = 16.dp))
+                state.spots.isEmpty() -> Text(AppLanguage.text(R.string.ui_nenhum_ponto_encontrado), modifier = Modifier.padding(horizontal = 16.dp))
             }
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                state.spots.map { it.toPonto(state.distances[it.id]) }.forEach { ponto ->
+                state.spots.forEach { spot ->
+                    val ponto = spot.toPonto(state.distances[spot.id])
                     PontoCard(ponto) { navController.navigate(Routes.detalhe(ponto.spotId)) }
                 }
             }
@@ -205,7 +220,7 @@ private fun Header(modifier: Modifier = Modifier, onNotifications: () -> Unit) {
             Image(
                 painter = painterResource(R.drawable.logo_passanorte),
                 contentDescription = "PassaNorte",
-                modifier = Modifier.size(width = 59.dp, height = 32.dp)
+                modifier = Modifier.size(36.dp)
             )
             Spacer(Modifier.width(8.dp))
             Column {
@@ -218,9 +233,9 @@ private fun Header(modifier: Modifier = Modifier, onNotifications: () -> Unit) {
                     color = NavyText
                 )
                 Text(
-                    text = "Descoberta",
+                    text = AppLanguage.text(R.string.ui_descoberta),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.5.sp,
                     color = GreenPrimary
                 )
@@ -234,7 +249,7 @@ private fun Header(modifier: Modifier = Modifier, onNotifications: () -> Unit) {
             ) {
                 Icon(
                     Icons.Rounded.NotificationsNone,
-                    contentDescription = "Notificações",
+                    contentDescription = AppLanguage.text(R.string.ui_notificacoes),
                     tint = NavyText,
                     modifier = Modifier.size(20.dp)
                 )
@@ -249,12 +264,12 @@ private fun Header(modifier: Modifier = Modifier, onNotifications: () -> Unit) {
             ) {
                 Image(
                     painter = painterResource(R.drawable.profile_marina),
-                    contentDescription = "Perfil",
+                    contentDescription = AppLanguage.text(R.string.ui_perfil),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .border(2.dp, ProfileRing, CircleShape)
+                        .border(2.dp, DividerBlue, CircleShape)
                 )
             }
         }
@@ -266,15 +281,15 @@ private fun SaldoGuaranas(saldo: Long?) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = RoundedCornerShape(24.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.background(HeroBrush).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = stringResource(R.string.a6_balance_title),
                 modifier = Modifier.semantics { heading() },
-                fontSize = 14.sp,
-                color = NavyText,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
             )
             Text(
                 text = when (saldo) {
@@ -282,9 +297,8 @@ private fun SaldoGuaranas(saldo: Long?) {
                     1L -> stringResource(R.string.a6_one_guarana)
                     else -> stringResource(R.string.a6_guaranas, saldo)
                 },
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = GreenPrimary,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
             )
         }
     }
@@ -316,7 +330,7 @@ private fun SearchBar(value: String, onQueryChange: (String) -> Unit) {
                 value = value,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 14.sp,
                     letterSpacing = 0.25.sp,
                     color = BodyText
@@ -325,7 +339,7 @@ private fun SearchBar(value: String, onQueryChange: (String) -> Unit) {
                     Box {
                         if (value.isEmpty()) {
                             Text(
-                                text = "Buscar pontos turísticos, rotas, eventos...",
+                                text = AppLanguage.text(R.string.ui_buscar_pontos_turisticos_rotas_eventos),
                                 fontSize = 14.sp,
                                 letterSpacing = 0.25.sp,
                                 color = BodyText,
@@ -347,7 +361,7 @@ private fun SearchBar(value: String, onQueryChange: (String) -> Unit) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.Tune,
-                        contentDescription = "Filtrar",
+                        contentDescription = AppLanguage.text(R.string.ui_filtrar),
                         tint = NavyText,
                         modifier = Modifier.size(14.dp)
                     )
@@ -381,7 +395,7 @@ private fun FilterChips(
             val ativo = index == selecionado
             Surface(
                 shape = RoundedCornerShape(50),
-                color = if (ativo) GreenPrimary else FieldBlue,
+                color = if (ativo) LogoRing else FieldBlue,
                 modifier = Modifier.clickable { onSelect(index) }
             ) {
                 Row(
@@ -394,15 +408,15 @@ private fun FilterChips(
                     Icon(
                         chipIcons[index],
                         contentDescription = null,
-                        tint = if (ativo) Color.White else BodyText,
+                        tint = if (ativo) MaterialTheme.colorScheme.onSecondaryContainer else River,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = filtro,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp,
-                        color = if (ativo) Color.White else BodyText
+                        color = if (ativo) MaterialTheme.colorScheme.onSecondaryContainer else BodyText
                     )
                 }
             }
@@ -413,7 +427,7 @@ private fun FilterChips(
 @Composable
 private fun EventAgenda(events: List<EventOut>, onOpenSpot: (String) -> Unit) {
     if (events.isEmpty()) {
-        Text("Nenhum evento programado.", modifier = Modifier.padding(horizontal = 16.dp))
+        Text(AppLanguage.text(R.string.ui_nenhum_evento_programado_2), modifier = Modifier.padding(horizontal = 16.dp))
         return
     }
 
@@ -430,11 +444,11 @@ private fun EventAgenda(events: List<EventOut>, onOpenSpot: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { selectedId = events[index - 1].id }, enabled = index > 0) {
-                Text("Anterior")
+                Text(AppLanguage.text(R.string.ui_anterior))
             }
-            Text("Evento ${index + 1} de ${events.size}")
+            Text(AppLanguage.text(R.string.ui_evento_de, index + 1, events.size))
             TextButton(onClick = { selectedId = events[index + 1].id }, enabled = index < events.lastIndex) {
-                Text("Próximo")
+                Text(AppLanguage.text(R.string.ui_proximo))
             }
         }
     }
@@ -448,14 +462,14 @@ private fun EventAgenda(events: List<EventOut>, onOpenSpot: (String) -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { detailsId = null }) { Text("Fechar") }
+                TextButton(onClick = { detailsId = null }) { Text(AppLanguage.text(R.string.ui_fechar)) }
             },
             dismissButton = {
                 event.touristSpotId?.let { spotId ->
                     TextButton(onClick = {
                         detailsId = null
                         onOpenSpot(spotId)
-                    }) { Text("Ver local") }
+                    }) { Text(AppLanguage.text(R.string.ui_ver_local)) }
                 }
             },
         )
@@ -471,7 +485,7 @@ private fun EventCard(evento: EventOut, onOpen: () -> Unit) {
             .padding(top = 8.dp)
             .heightIn(min = 176.dp)
             .clip(RoundedCornerShape(32.dp))
-            .background(NightOverlay)
+            .background(HeroBrush)
     ) {
         Image(
             painter = painterResource(R.drawable.evento_festival),
@@ -486,13 +500,16 @@ private fun EventCard(evento: EventOut, onOpen: () -> Unit) {
         ) {
             Text(formatEventDay(evento), color = Color.White, fontSize = 12.sp)
             Text(
-                text = evento.title ?: "Evento",
+                text = evento.title ?: AppLanguage.text(R.string.ui_evento),
                 color = Color.White,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
             )
-            TextButton(onClick = onOpen) {
-                Text("Ver evento", color = Color.White)
+            Button(
+                onClick = onOpen,
+                colors = ButtonDefaults.buttonColors(containerColor = Sun, contentColor = OnSun),
+            ) {
+                Text(AppLanguage.text(R.string.ui_ver_evento))
             }
         }
     }
@@ -508,17 +525,17 @@ private fun SectionHeader() {
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "Explorar Pontos Turísticos",
+                text = AppLanguage.text(R.string.ui_explorar_pontos_turisticos),
                 fontSize = 22.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = NavyText
             )
             Text(
-                text = "Confira os pontos disponíveis para visita",
+                text = AppLanguage.text(R.string.ui_confira_os_pontos_disponiveis_para_visita),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = BodyText
             )
@@ -547,7 +564,7 @@ private fun SectionHeader() {
 private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -593,7 +610,7 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = AppSurface
                     ) {
                         Text(
                             text = ponto.categoria,
@@ -608,7 +625,7 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                 }
                 Surface(
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = AppSurface,
                     shadowElevation = 1.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -619,7 +636,7 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Favoritar",
+                            contentDescription = AppLanguage.text(R.string.ui_favoritar),
                             tint = NavyText,
                             modifier = Modifier.size(18.dp)
                         )
@@ -646,14 +663,14 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                         Text(
                             text = ponto.distancia,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = AppBackground
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = AppSurface
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -723,15 +740,17 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                     color = NavyText
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = ponto.descricao,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.25.sp,
-                    color = BodyText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                AttractionHistoryText(ponto.descricao) { description ->
+                    Text(
+                        text = description,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.25.sp,
+                        color = BodyText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(Modifier.height(28.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -751,7 +770,7 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                         Text(
                             text = ponto.rodape,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = BodyText
                         )
@@ -770,16 +789,16 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Explorar Ponto",
+                                text = AppLanguage.text(R.string.ui_explorar_ponto),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
-                                color = Color.White
+                                color = OnGreenPrimary
                             )
                             Icon(
                                 Icons.Rounded.ArrowForward,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = OnGreenPrimary,
                                 modifier = Modifier.size(10.dp)
                             )
                         }
@@ -791,16 +810,16 @@ private fun PontoCard(ponto: Ponto, onExplorar: () -> Unit) {
 }
 
 private fun formatEventDay(evento: EventOut): String = try {
-    val startsAt = evento.startsAt ?: evento.occursAt ?: return "AGENDADO"
+    val startsAt = evento.startsAt ?: evento.occursAt ?: return AppLanguage.text(R.string.ui_agendado)
     val zone = java.time.ZoneId.of("America/Manaus")
     val parsed = java.time.OffsetDateTime.parse(startsAt).atZoneSameInstant(zone)
     val now = java.time.LocalDate.now(zone)
     val day = parsed.toLocalDate()
     if (day == now) {
-        "HOJE • %02dH".format(parsed.toLocalTime().hour)
+        AppLanguage.text(R.string.ui_hoje_02dh, parsed.toLocalTime().hour)
     } else {
-        day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")).uppercase()
+        day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", AppLanguage.locale())).uppercase()
     }
 } catch (_: Exception) {
-    "AGENDADO"
+    AppLanguage.text(R.string.ui_agendado)
 }

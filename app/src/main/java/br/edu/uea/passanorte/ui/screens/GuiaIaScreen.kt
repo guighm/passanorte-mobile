@@ -1,5 +1,8 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.ui.theme.AppError
+import br.edu.uea.passanorte.ui.theme.OnGreenPrimary
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,7 +41,6 @@ import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Person
@@ -65,7 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -90,11 +92,11 @@ import br.edu.uea.passanorte.ui.viewmodels.ChatViewModel
 
 private val OnlineGreen = Color(0xFF00855D)
 private val Orange = Color(0xFFFE932C)
-private val ChatDivider = Color(0xFFD3E4FE)
-private val GreenTint = GreenPrimary.copy(alpha = 0.1f)
-private val TimeText = BodyText.copy(alpha = 0.7f)
-private val PlaceholderText = BodyText.copy(alpha = 0.6f)
-private val ErrorRed = Color(0xFFB3261E)
+
+private val GreenTint @Composable get() = GreenPrimary.copy(alpha = 0.1f)
+private val TimeText @Composable get() = BodyText
+private val PlaceholderText @Composable get() = BodyText
+
 
 @Composable
 fun GuiaIaScreen(navController: NavHostController) {
@@ -155,7 +157,7 @@ private fun ChatHeader() {
         Image(
             painter = painterResource(R.drawable.logo_passanorte),
             contentDescription = "PassaNorte",
-            modifier = Modifier.size(width = 59.dp, height = 32.dp)
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(8.dp))
         Column {
@@ -168,9 +170,9 @@ private fun ChatHeader() {
                 color = NavyText
             )
             Text(
-                text = "Perfil",
+                text = AppLanguage.text(R.string.ui_perfil),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
                 color = GreenPrimary
@@ -178,38 +180,17 @@ private fun ChatHeader() {
         }
         Spacer(Modifier.weight(1f))
         Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clickable { },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.NotificationsNone,
-                contentDescription = "Notificações",
-                tint = NavyText,
-                modifier = Modifier.size(20.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(CompassBrown)
-            )
-        }
-        Box(
             modifier = Modifier.size(44.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(R.drawable.profile_marina),
-                contentDescription = "Perfil",
+                contentDescription = AppLanguage.text(R.string.ui_perfil),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .border(2.dp, ChatDivider, CircleShape)
+                    .border(2.dp, DividerBlue, CircleShape)
             )
         }
     }
@@ -234,8 +215,8 @@ private fun SubHeader() {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.SmartToy,
-                            contentDescription = "Guia IA",
-                            tint = Color.White,
+                            contentDescription = AppLanguage.text(R.string.ui_guia_ia),
+                            tint = OnGreenPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -263,9 +244,9 @@ private fun SubHeader() {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Guia IA PassaNorte",
+                        text = AppLanguage.text(R.string.ui_guia_ia_passanorte),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 24.sp,
                         letterSpacing = 0.15.sp,
                         color = NavyText
@@ -295,9 +276,9 @@ private fun SubHeader() {
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Online • Especialista Amazônico",
+                        text = AppLanguage.text(R.string.ui_online_especialista_amazonico),
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 16.sp,
                         letterSpacing = 0.5.sp,
                         color = BodyText
@@ -313,7 +294,7 @@ private fun SubHeader() {
                 ) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
-                        contentDescription = "Limpar histórico",
+                        contentDescription = AppLanguage.text(R.string.ui_limpar_historico),
                         tint = NavyText,
                         modifier = Modifier.size(14.dp)
                     )
@@ -326,7 +307,7 @@ private fun SubHeader() {
                 ) {
                     Icon(
                         Icons.Rounded.Tune,
-                        contentDescription = "Opções do assistente",
+                        contentDescription = AppLanguage.text(R.string.ui_opcoes_do_assistente),
                         tint = NavyText,
                         modifier = Modifier.size(15.dp)
                     )
@@ -353,13 +334,13 @@ private fun SubHeader() {
                 )
                 Text(
                     text = buildAnnotatedString {
-                        append("Baseado no seu perfil: ")
+                        append(AppLanguage.text(R.string.ui_baseado_no_seu_perfil))
                         withStyle(SpanStyle(color = NavyText)) {
-                            append("Ecoturismo, História e Gastronomia")
+                            append(AppLanguage.text(R.string.ui_ecoturismo_historia_e_gastronomia))
                         }
                     },
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
                     letterSpacing = 0.5.sp,
                     color = BodyText
@@ -395,8 +376,8 @@ private fun ChatBody(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     IaBubble(
-                        texto = "Olá, Marina! 🌿 Sou seu Guia IA de bolso. Como posso montar seu dia perfeito em Manaus hoje? Me conte o que você procura: horários, faixa de orçamento, transporte ou ritmo do passeio!",
-                        hora = "Agora"
+                        texto = AppLanguage.text(R.string.ui_ola_marina_sou_seu_guia_ia_de),
+                        hora = AppLanguage.text(R.string.ui_agora)
                     )
                     SugestoesRapidas(onSend = onSend)
                 }
@@ -426,9 +407,9 @@ private fun SugestoesRapidas(onSend: (String) -> Unit) {
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = "Ideias de partida rápida:",
+                text = AppLanguage.text(R.string.ui_ideias_de_partida_rapida),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
                 color = BodyText
@@ -438,10 +419,10 @@ private fun SugestoesRapidas(onSend: (String) -> Unit) {
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            PromptChip("Roteiro cultural até R$ 50", Icons.Rounded.Tune) { onSend("Roteiro cultural até R$ 50") }
-            PromptChip("Passeio de 1 dia a pé", Icons.Rounded.DirectionsWalk) { onSend("Passeio de 1 dia a pé") }
-            PromptChip("Onde comer tacacá perto", Icons.Rounded.Place) { onSend("Onde comer tacacá perto") }
-            PromptChip("Trilha com sombra à tarde", Icons.Rounded.Park) { onSend("Trilha com sombra à tarde") }
+            PromptChip(AppLanguage.text(R.string.ui_roteiro_cultural_ate_r_50), Icons.Rounded.Tune) { onSend(AppLanguage.text(R.string.ui_roteiro_cultural_ate_r_50)) }
+            PromptChip(AppLanguage.text(R.string.ui_passeio_de_1_dia_a_pe), Icons.Rounded.DirectionsWalk) { onSend(AppLanguage.text(R.string.ui_passeio_de_1_dia_a_pe)) }
+            PromptChip(AppLanguage.text(R.string.ui_onde_comer_tacaca_perto), Icons.Rounded.Place) { onSend(AppLanguage.text(R.string.ui_onde_comer_tacaca_perto)) }
+            PromptChip(AppLanguage.text(R.string.ui_trilha_com_sombra_a_tarde), Icons.Rounded.Park) { onSend(AppLanguage.text(R.string.ui_trilha_com_sombra_a_tarde)) }
         }
     }
 }
@@ -459,7 +440,7 @@ private fun IaAvatar() {
         Icon(
             Icons.Rounded.SmartToy,
             contentDescription = null,
-            tint = Color.White,
+            tint = OnGreenPrimary,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -490,7 +471,7 @@ private fun IaBubble(texto: String, hora: String) {
             Text(
                 text = hora,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
                 color = TimeText,
@@ -522,7 +503,7 @@ private fun UserBubble(hora: String, texto: String) {
                         fontSize = 14.sp,
                         lineHeight = 22.75.sp,
                         letterSpacing = 0.25.sp,
-                        color = Color.White,
+                        color = OnGreenPrimary,
                         modifier = Modifier
                             .padding(start = 16.dp, end = 27.dp, top = 16.dp, bottom = 16.dp)
                     )
@@ -536,7 +517,7 @@ private fun UserBubble(hora: String, texto: String) {
                     Text(
                         text = hora,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 16.sp,
                         letterSpacing = 0.5.sp,
                         color = TimeText
@@ -553,7 +534,7 @@ private fun UserBubble(hora: String, texto: String) {
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(ChatDivider),
+                    .background(DividerBlue),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -593,7 +574,7 @@ private fun PromptChip(
             Text(
                 text = texto,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
                 color = NavyText
@@ -631,7 +612,7 @@ private fun ConnectionBanner(
                     Text(
                         text = stringResource(R.string.a6_guide_connecting),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.25.sp,
                         color = BodyText
                     )
@@ -643,7 +624,7 @@ private fun ConnectionBanner(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
-                    color = ErrorRed
+                    color = AppError
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -687,7 +668,7 @@ private fun InputBar(
                     text = errorMessage,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
-                    color = ErrorRed,
+                    color = AppError,
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -697,9 +678,9 @@ private fun InputBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ModificadorChip("+ Orçamento max.", Icons.Rounded.Paid) { onSend("+ Orçamento max.") }
-                ModificadorChip("+ Transporte fluvial", Icons.Rounded.DirectionsBoat) { onSend("+ Transporte fluvial") }
-                ModificadorChip("+ Roteiro sem plástico", Icons.Rounded.Eco) { onSend("+ Roteiro sem plástico") }
+                ModificadorChip(AppLanguage.text(R.string.ui_orcamento_max), Icons.Rounded.Paid) { onSend(AppLanguage.text(R.string.ui_orcamento_max)) }
+                ModificadorChip(AppLanguage.text(R.string.ui_transporte_fluvial), Icons.Rounded.DirectionsBoat) { onSend(AppLanguage.text(R.string.ui_transporte_fluvial)) }
+                ModificadorChip(AppLanguage.text(R.string.ui_roteiro_sem_plastico), Icons.Rounded.Eco) { onSend(AppLanguage.text(R.string.ui_roteiro_sem_plastico)) }
             }
             // Campo de Entrada
             Surface(
@@ -716,7 +697,7 @@ private fun InputBar(
                         value = texto,
                         onValueChange = onTextoChange,
                         singleLine = true,
-                        textStyle = TextStyle(
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = 14.sp,
                             letterSpacing = 0.25.sp,
                             color = NavyText
@@ -725,7 +706,7 @@ private fun InputBar(
                     ) { innerTextField ->
                         if (texto.isEmpty()) {
                             Text(
-                                text = "Pergunte ao Guia IA sobre roteiros, locais...",
+                                text = AppLanguage.text(R.string.ui_pergunte_ao_guia_ia_sobre_roteiros_locais),
                                 fontSize = 14.sp,
                                 letterSpacing = 0.25.sp,
                                 color = PlaceholderText
@@ -742,7 +723,7 @@ private fun InputBar(
                     ) {
                         Icon(
                             Icons.Rounded.Mic,
-                            contentDescription = "Comando por voz",
+                            contentDescription = AppLanguage.text(R.string.ui_comando_por_voz),
                             tint = BodyText,
                             modifier = Modifier.size(18.dp)
                         )
@@ -759,15 +740,15 @@ private fun InputBar(
                     ) {
                         if (sending) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = OnGreenPrimary,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(16.dp)
                             )
                         } else {
                             Icon(
                                 Icons.Rounded.Send,
-                                contentDescription = "Enviar mensagem",
-                                tint = Color.White,
+                                contentDescription = AppLanguage.text(R.string.ui_enviar_mensagem),
+                                tint = OnGreenPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -803,7 +784,7 @@ private fun ModificadorChip(
             Text(
                 text = texto,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
                 color = BodyText

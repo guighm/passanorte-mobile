@@ -98,6 +98,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 dependencies {
+    implementation("com.google.mlkit:translate:17.0.3")
     if (firebasePush) implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.retrofit)

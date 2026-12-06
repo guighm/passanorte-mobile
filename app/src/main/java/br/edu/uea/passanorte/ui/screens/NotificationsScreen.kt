@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -64,15 +66,15 @@ fun NotificationsScreen(nav: NavHostController, openId: String?) {
 
     Column(Modifier.fillMaxSize().background(AppBackground).statusBarsPadding().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { nav.popBackStack() }) { Text("Voltar") }
-            TextButton(onClick = { model.refresh() }, enabled = !state.busy) { Text("Atualizar") }
+            TextButton(onClick = { nav.popBackStack() }) { Text(AppLanguage.text(R.string.ui_voltar)) }
+            TextButton(onClick = { model.refresh() }, enabled = !state.busy) { Text(AppLanguage.text(R.string.ui_atualizar)) }
         }
-        Text("Notificações", style = MaterialTheme.typography.headlineMedium, color = NavyText)
+        Text(AppLanguage.text(R.string.ui_notificacoes), style = MaterialTheme.typography.headlineMedium, color = NavyText)
         Row(
             Modifier.fillMaxWidth().padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Receber notificações", modifier = Modifier.weight(1f))
+            Text(AppLanguage.text(R.string.ui_receber_notificacoes), modifier = Modifier.weight(1f))
             Switch(
                 checked = state.enabled == true,
                 onCheckedChange = model::setEnabled,
@@ -81,19 +83,19 @@ fun NotificationsScreen(nav: NavHostController, openId: String?) {
         }
         if (push.enabled && state.enabled == true && !permission && Build.VERSION.SDK_INT >= 33) {
             TextButton(onClick = { requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                Text("Permitir notificações no Android")
+                Text(AppLanguage.text(R.string.ui_permitir_notificacoes_no_android))
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (state.busy && state.items.isEmpty()) Text("Carregando notificações…")
-        if (!state.busy && state.error == null && state.items.isEmpty()) Text("Nenhuma notificação.")
+        if (state.busy && state.items.isEmpty()) Text(AppLanguage.text(R.string.ui_carregando_notificacoes))
+        if (!state.busy && state.error == null && state.items.isEmpty()) Text(AppLanguage.text(R.string.ui_nenhuma_notificacao))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.items, key = { it.id }) { item ->
                 Card(onClick = { model.open(item.id, navigate) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        Text(item.title ?: "Notificação", style = MaterialTheme.typography.titleMedium)
+                        Text(item.title ?: AppLanguage.text(R.string.ui_notificacao), style = MaterialTheme.typography.titleMedium)
                         item.body?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                        Text(if (item.readAt == null) "Não lida" else "Lida", style = MaterialTheme.typography.labelMedium)
+                        Text(if (item.readAt == null) AppLanguage.text(R.string.ui_nao_lida) else AppLanguage.text(R.string.ui_lida), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -108,14 +110,14 @@ fun NotificationsScreen(nav: NavHostController, openId: String?) {
                 val spot = detail.spotId
                 if (spot != null) {
                     TextButton(onClick = { model.dismiss(); nav.navigate(Routes.detalhe(spot)) }) {
-                        Text("Ver local do evento")
+                        Text(AppLanguage.text(R.string.ui_ver_local_do_evento))
                     }
                 } else {
-                    TextButton(onClick = model::dismiss) { Text("Fechar") }
+                    TextButton(onClick = model::dismiss) { Text(AppLanguage.text(R.string.ui_fechar)) }
                 }
             },
             dismissButton = {
-                if (detail.spotId != null) TextButton(onClick = model::dismiss) { Text("Fechar") }
+                if (detail.spotId != null) TextButton(onClick = model::dismiss) { Text(AppLanguage.text(R.string.ui_fechar)) }
             },
         )
     }

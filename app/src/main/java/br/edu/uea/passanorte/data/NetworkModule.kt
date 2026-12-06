@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.data
 
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.R
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -34,24 +36,29 @@ class ApiError(
          */
         fun from(e: HttpException, bodyText: String? = e.response()?.errorBody()?.string()): ApiError {
             val parsed = parse(bodyText)
-            val code = parsed?.error?.code ?: parsed?.message?.let { "unauthorized" }
-            val message = parsed?.error?.message ?: parsed?.message
+            val status = e.code()
+            val code = parsed?.error?.code ?: if (status == 401) "unauthorized" else "internal_error"
+            val messageId = when (code) {
+                "invalid_credentials" -> R.string.error_invalid_credentials
+                "unauthorized" -> R.string.error_unauthorized
+                "already_enrolled" -> R.string.error_already_enrolled
+                "duplicate_identity" -> R.string.error_duplicate_identity
+                else -> null
+            }
+            val backendMessage = parsed?.error?.message?.takeIf { AppLanguage.locale().language == "pt" }
+            val message = messageId?.let { AppLanguage.text(it) } ?: backendMessage ?: when (status) {
+                401 -> AppLanguage.text(R.string.error_unauthorized)
+                403 -> AppLanguage.text(R.string.error_forbidden)
+                404 -> AppLanguage.text(R.string.error_not_found)
+                409 -> AppLanguage.text(R.string.error_conflict)
+                429 -> AppLanguage.text(R.string.error_rate_limit)
+                in 500..599 -> AppLanguage.text(R.string.error_unavailable)
+                else -> AppLanguage.text(R.string.error_request_failed, status)
+            }
             return ApiError(
-                code = code ?: if (e.code() == 401) "unauthorized" else "internal_error",
-                message = message ?: when (e.code()) {
-                    401 -> "Credenciais inválidas ou sessão expirada."
-                    403 -> "Você não tem permissão para isso."
-                    404 -> "Recurso não encontrado."
-                    409 -> when (code) {
-                        "already_enrolled" -> "Você já está inscrito nesta rota."
-                        "duplicate_identity" -> "E-mail ou documento já cadastrado."
-                        else -> "Conflito com o estado atual."
-                    }
-                    429 -> "Muitas requisições. Aguarde alguns segundos."
-                    in 500..599 -> "Serviço indisponível. Tente novamente."
-                    else -> "Falha na requisição (${e.code()})."
-                },
-                httpStatus = e.code(),
+                code = code,
+                message = message,
+                httpStatus = status,
                 invalidFields = (parsed?.error?.details?.get("fields") as? JsonArray).orEmpty().mapNotNull {
                     val path = (it as? JsonObject)?.get("loc") as? JsonArray
                     (path?.lastOrNull { part -> part is JsonPrimitive && part.isString } as? JsonPrimitive)?.contentOrNull
@@ -60,7 +67,7 @@ class ApiError(
         }
 
         fun from(@Suppress("UNUSED_PARAMETER") e: Throwable? = null): ApiError =
-            ApiError("network", "Sem conexão com o servidor. Verifique sua internet.", 0)
+            ApiError("network", AppLanguage.text(R.string.error_network), 0)
 
         private fun parse(body: String?): AppErrorEnvelope? =
             body?.let { runCatching { json.decodeFromString(AppErrorEnvelope.serializer(), it) }.getOrNull() }

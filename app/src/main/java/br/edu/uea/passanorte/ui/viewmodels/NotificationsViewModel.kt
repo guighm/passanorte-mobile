@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -81,14 +83,14 @@ class NotificationsViewModel(app: Application) : AndroidViewModel(app) {
                 source != null && (item.kind == "new_spot" || item.kind == "route_completed") -> navigate(item)
                 source != null && item.kind == "new_event" -> {
                     val event = apiCall { container.catalogApi.events().items.firstOrNull { it.id == source } }.getOrNull()
-                    show(NotificationContent(event?.title ?: item.title ?: "Evento", event?.description ?: item.body,
+                    show(NotificationContent(event?.title ?: item.title ?: AppLanguage.text(R.string.ui_evento), event?.description ?: item.body,
                         event?.touristSpotId))
                 }
                 source != null && item.kind == "new_route" -> {
                     val route = apiCall { container.catalogApi.route(source) }.getOrNull()
-                    show(NotificationContent(route?.name ?: item.title ?: "Rota", route?.description ?: item.body))
+                    show(NotificationContent(route?.name ?: item.title ?: AppLanguage.text(R.string.ui_rota), route?.description ?: item.body))
                 }
-                else -> show(NotificationContent(item.title ?: "Notificação", item.body))
+                else -> show(NotificationContent(item.title ?: AppLanguage.text(R.string.ui_notificacao), item.body))
             }
             mutable.update { it.copy(busy = false) }
         }

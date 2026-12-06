@@ -1,0 +1,10 @@
+<resources>
+    <string name="catalog_category_culture">Cultura</string>
+    <string name="catalog_category_food">Gastronomia</string>
+    <string name="catalog_category_leisure">Lazer</string>
+    <string name="history_translation_loading">Preparando a tradução para inglês…</string>
+    <string name="history_translation_unavailable">Tradução indisponível. Exibindo o texto original em português.</string>
+    <string name="history_translation_retry">Tentar novamente com o Google Translate</string>
+    <string name="history_translation_attribution">Tradução automática do Google Translate</string>
+    <string name="history_translation_terms">Este serviço pode conter traduções do Google. O Google não oferece garantias sobre essas traduções, incluindo garantias de precisão, confiabilidade, comercialização, adequação a uma finalidade específica e não violação.</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <item type="mipmap" name="ic_launcher">@drawable/logo_passanorte</item>
+    <item type="mipmap" name="ic_launcher_round">@drawable/logo_passanorte</item>
+</resources>

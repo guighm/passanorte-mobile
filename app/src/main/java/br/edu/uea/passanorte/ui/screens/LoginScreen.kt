@@ -1,5 +1,13 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import br.edu.uea.passanorte.ui.components.LanguageSelector
+import br.edu.uea.passanorte.ui.theme.AppError
+import br.edu.uea.passanorte.ui.theme.OnGreenPrimary
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,6 +101,7 @@ fun LoginScreen(navController: NavHostController) {
                 .padding(top = 16.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Image(painterResource(R.drawable.logo_passanorte), null, Modifier.size(72.dp))
             BadgePill()
             Spacer(Modifier.height(8.dp))
             Text(
@@ -106,7 +115,7 @@ fun LoginScreen(navController: NavHostController) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Bem-vindo de volta! Descubra pontos turísticos e acompanhe suas rotas.",
+                text = AppLanguage.text(R.string.ui_bem_vindo_de_volta_descubra_pontos_turisticos),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = BodyText,
@@ -114,6 +123,8 @@ fun LoginScreen(navController: NavHostController) {
                 modifier = Modifier.padding(horizontal = 48.dp)
             )
         }
+
+        LanguageSelector(Modifier.align(Alignment.CenterHorizontally))
 
         AuthenticationCard(
             email = email,
@@ -141,7 +152,7 @@ fun LoginScreen(navController: NavHostController) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Primeira vez nas trilhas do Norte?",
+                text = AppLanguage.text(R.string.ui_primeira_vez_nas_trilhas_do_norte),
                 fontSize = 14.sp,
                 color = BodyText,
                 textAlign = TextAlign.Center
@@ -165,9 +176,9 @@ fun LoginScreen(navController: NavHostController) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Criar conta",
+                        text = AppLanguage.text(R.string.ui_criar_conta),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = GreenPrimary
                     )
                 }
@@ -189,9 +200,9 @@ fun LoginScreen(navController: NavHostController) {
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = "Criptografia 256-bit",
+                text = AppLanguage.text(R.string.ui_criptografia_256_bit),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = MutedText.copy(alpha = 0.7f)
             )
             Spacer(Modifier.width(16.dp))
@@ -210,9 +221,9 @@ fun LoginScreen(navController: NavHostController) {
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = "Pegada Neutra de Carbono",
+                text = AppLanguage.text(R.string.ui_pegada_neutra_de_carbono),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = MutedText.copy(alpha = 0.7f)
             )
         }
@@ -238,9 +249,9 @@ private fun BadgePill() {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "Turismo Sustentável Oficial",
+                text = AppLanguage.text(R.string.ui_turismo_sustentavel_oficial),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = GreenDeep
             )
@@ -264,15 +275,15 @@ private fun AuthenticationCard(
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(24.dp)) {
             Text(
-                text = "E-mail",
+                text = AppLanguage.text(R.string.ui_e_mail),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = BodyText,
                 modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
@@ -281,7 +292,7 @@ private fun AuthenticationCard(
                 Text(
                     text = it,
                     fontSize = 12.sp,
-                    color = Color(0xFFB3261E),
+                    color = AppError,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -304,9 +315,9 @@ private fun AuthenticationCard(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Senha de Acesso",
+                text = AppLanguage.text(R.string.ui_senha_de_acesso),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = BodyText,
                 modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
@@ -359,24 +370,24 @@ private fun AuthenticationCard(
                             Icon(
                                 Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = OnGreenPrimary,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Lembrar de mim",
+                        text = AppLanguage.text(R.string.ui_lembrar_de_mim),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp,
                         color = BodyText
                     )
                 }
                 Text(
-                    text = "Esqueceu a senha?",
+                    text = AppLanguage.text(R.string.ui_esqueceu_a_senha),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.5.sp,
                     color = GreenPrimary,
                     modifier = Modifier.clickable { }
@@ -387,22 +398,22 @@ private fun AuthenticationCard(
                 onClick = onLogin,
                 enabled = !loading,
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = OnGreenPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
                 if (loading) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = OnGreenPrimary,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Entrando…",
+                        text = AppLanguage.text(R.string.ui_entrando),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                 } else {
                     Icon(
@@ -412,9 +423,9 @@ private fun AuthenticationCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Entrar",
+                        text = AppLanguage.text(R.string.ui_entrar),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

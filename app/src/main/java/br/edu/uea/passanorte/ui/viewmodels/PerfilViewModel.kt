@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -106,7 +108,7 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
         if (draft.saving || draft.loading || !draft.interestsLoaded) return
         val fullName = draft.nomeCompleto.trim()
         if (fullName.isEmpty()) {
-            _state.value = draft.copy(savedMessage = null, errorMessage = "Informe o nome completo.")
+            _state.value = draft.copy(savedMessage = null, errorMessage = AppLanguage.text(R.string.ui_informe_o_nome_completo))
             return
         }
         val nameChanged = fullName != user.fullName()
@@ -122,7 +124,7 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
                 apiCall {
                     val updated = container.authApi.updateMe(update)
                     if (nameChanged && (updated.name != update.name || updated.surname != update.surname)) {
-                        throw ApiError("profile_name_not_saved", "O servidor não confirmou a alteração do nome.", 0)
+                        throw ApiError("profile_name_not_saved", AppLanguage.text(R.string.ui_o_servidor_nao_confirmou_a_alteracao_do), 0)
                     }
                     updated
                 }
@@ -141,8 +143,8 @@ class PerfilViewModel(app: Application) : AndroidViewModel(app) {
                 user = profile.getOrNull() ?: user,
                 nomeCompleto = profile.getOrNull()?.fullName() ?: draft.nomeCompleto,
                 interests = interests.getOrNull()?.categoryIds?.toSet() ?: draft.interests,
-                savedMessage = if (preferencesSaved) "Perfil e preferências salvos!" else null,
-                errorMessage = error ?: if (preferencesSaved) null else "Não foi possível salvar as preferências locais.",
+                savedMessage = if (preferencesSaved) AppLanguage.text(R.string.ui_perfil_e_preferencias_salvos) else null,
+                errorMessage = error ?: if (preferencesSaved) null else AppLanguage.text(R.string.ui_nao_foi_possivel_salvar_as_preferencias_locais),
             )
         }
     }

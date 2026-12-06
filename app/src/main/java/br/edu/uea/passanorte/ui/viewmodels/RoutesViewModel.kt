@@ -1,9 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
-import br.edu.uea.passanorte.data.SavedRoutePoint
-import br.edu.uea.passanorte.data.SavedRoutePoints
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,9 +32,6 @@ data class RoutesUiState(
     val loading: Boolean = false,
     val errorMessage: String? = null,
     val routes: List<RouteWithProgress> = emptyList(),
-    val savedPoints: List<SavedRoutePoint> = emptyList(),
-    val validatedSpotIds: Set<String>? = null,
-    val balance: Long? = null,
     val history: List<VisitResult> = emptyList(),
     val spotNames: Map<String, String> = emptyMap(),
     val pendingRewards: List<String> = emptyList(),
@@ -65,9 +60,6 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(loading = true, errorMessage = null)
         viewModelScope.launch {
             val account = apiCall { container.authApi.me().id }
-            val savedPoints = account.map { userId ->
-                withContext(Dispatchers.IO) { SavedRoutePoints(getApplication()).list(userId) }
-            }
             val pending = account.getOrNull()?.let { container.pendingRewards.ids(it) }.orEmpty()
             val visits = apiCall { container.gamificationApi.visits().items }
             val history = visits.getOrNull().orEmpty()
@@ -77,7 +69,6 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
             }
             val routesR = apiCall { container.catalogApi.routes() }
             val enrollmentsR = apiCall { container.gamificationApi.enrollments() }
-            val balanceR = apiCall { container.benefitsApi.balance() }
             val routes = routesR.getOrNull()?.items ?: emptyList()
             val enrollments = enrollmentsR.getOrNull()?.items ?: emptyList()
             val byRoute = enrollments.associateBy { it.routeId }
@@ -88,13 +79,10 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(
                 loading = false,
                 routes = if (enrollmentsR.isSuccess) merged else _state.value.routes,
-                savedPoints = savedPoints.getOrNull().orEmpty(),
-                validatedSpotIds = visits.getOrNull()?.mapNotNull { it.touristSpotId }?.toSet(),
                 history = visits.getOrNull() ?: _state.value.history,
                 spotNames = names,
                 pendingRewards = pending,
-                balance = balanceR.getOrNull()?.balance ?: _state.value.balance,
-                errorMessage = errorText(savedPoints) ?: errorText(routesR) ?: errorText(enrollmentsR) ?: errorText(visits) ?: errorText(balanceR),
+                errorMessage = errorText(routesR) ?: errorText(enrollmentsR) ?: errorText(visits),
             )
         }
     }
@@ -103,21 +91,21 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         val enrollment = container.gamificationApi.enroll(routeId)
         container.pendingRewards.record(userId, enrollment.operationId, enrollment.rewardStatus)
         when {
-            enrollment.rewardStatus == "pending" -> "Rota concluída. Crédito pendente."
-            enrollment.status == "completed" -> "Rota concluída com as visitas já registradas."
-            else -> "Inscrição realizada."
+            enrollment.rewardStatus == "pending" -> AppLanguage.text(R.string.ui_rota_concluida_credito_pendente)
+            enrollment.status == "completed" -> AppLanguage.text(R.string.ui_rota_concluida_com_as_visitas_ja_registradas)
+            else -> AppLanguage.text(R.string.ui_inscricao_realizada)
         }
     }
 
     fun withdraw(routeId: String) = mutate {
         container.gamificationApi.withdraw(routeId)
-        "Inscrição encerrada. Suas visitas seguem no histórico."
+        AppLanguage.text(R.string.ui_inscricao_encerrada_suas_visitas_seguem_no_historico)
     }
 
     fun retryReward(operationId: String) = mutate { userId ->
         val operation = container.gamificationApi.retryReward(operationId)
         container.pendingRewards.record(userId, operationId, operation.rewardStatus)
-        if (operation.rewardStatus == "confirmed") "Crédito confirmado." else "Crédito ainda pendente."
+        if (operation.rewardStatus == "confirmed") AppLanguage.text(R.string.ui_credito_confirmado) else AppLanguage.text(R.string.ui_credito_ainda_pendente)
     }
 
     private fun mutate(action: suspend (String) -> String) {

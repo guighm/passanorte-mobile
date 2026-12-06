@@ -1,5 +1,9 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.ui.theme.GreenDeep
+import br.edu.uea.passanorte.ui.theme.Mint
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,7 +30,6 @@ import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VolunteerActivism
@@ -69,7 +72,7 @@ import br.edu.uea.passanorte.ui.viewmodels.ConclusaoUiState
 import br.edu.uea.passanorte.ui.viewmodels.ConclusaoViewModel
 import br.edu.uea.passanorte.ui.viewmodels.RouteStage
 
-private val Mint = Color(0xFF85F8C4)
+
 
 @Composable
 fun ConclusaoRotaScreen(navController: NavHostController, routeId: String?) {
@@ -81,7 +84,7 @@ fun ConclusaoRotaScreen(navController: NavHostController, routeId: String?) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Não foi possível identificar a rota.",
+                text = AppLanguage.text(R.string.ui_nao_foi_possivel_identificar_a_rota),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = BodyText,
@@ -203,7 +206,7 @@ private fun Header() {
         Image(
             painter = painterResource(R.drawable.logo_passanorte),
             contentDescription = "PassaNorte",
-            modifier = Modifier.size(width = 59.dp, height = 32.dp)
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(8.dp))
         Column {
@@ -215,22 +218,13 @@ private fun Header() {
                 color = NavyText
             )
             Text(
-                text = "Conclusão da Rota",
+                text = AppLanguage.text(R.string.ui_conclusao_da_rota),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = GreenPrimary
             )
         }
-        Spacer(Modifier.weight(1f))
-        Icon(
-            Icons.Rounded.NotificationsNone,
-            contentDescription = "Notificações",
-            tint = NavyText,
-            modifier = Modifier
-                .size(44.dp)
-                .padding(12.dp)
-        )
     }
 }
 
@@ -254,7 +248,7 @@ private fun TopPillRow(completed: Boolean, onClose: () -> Unit) {
                 Text(text = "🎉", fontSize = 14.sp)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = if (completed) "ROTA FINALIZADA!" else "ROTA EM PROGRESSO",
+                    text = if (completed) AppLanguage.text(R.string.ui_rota_finalizada) else AppLanguage.text(R.string.ui_rota_em_progresso),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 16.sp,
@@ -273,7 +267,7 @@ private fun TopPillRow(completed: Boolean, onClose: () -> Unit) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Fechar resumo",
+                contentDescription = AppLanguage.text(R.string.ui_fechar_resumo),
                 tint = NavyText,
                 modifier = Modifier.size(16.dp)
             )
@@ -289,7 +283,7 @@ private fun CongratsSection(
     totalPoints: Int,
     visitedCount: Int
 ) {
-    val routeName = state.route?.name ?: state.enrollment?.routeName ?: "sua rota"
+    val routeName = state.route?.name ?: state.enrollment?.routeName ?: AppLanguage.text(R.string.ui_sua_rota)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -312,7 +306,7 @@ private fun CongratsSection(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "PassaNorte Conquistas",
+                    text = AppLanguage.text(R.string.ui_passanorte_conquistas),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
@@ -323,7 +317,7 @@ private fun CongratsSection(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (completed) "Parabéns, Desbravador!" else "Rota em progresso",
+            text = if (completed) AppLanguage.text(R.string.ui_parabens_desbravador) else AppLanguage.text(R.string.ui_rota_em_progresso_2),
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 36.sp,
@@ -335,17 +329,17 @@ private fun CongratsSection(
         Text(
             text = buildAnnotatedString {
                 if (completed) {
-                    append("Você completou todos os $totalPoints pontos da rota ")
+                    append(AppLanguage.text(R.string.ui_voce_completou_todos_os_pontos_da_rota, totalPoints))
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = GreenPrimary)) {
                         append("\"$routeName\"")
                     }
                     append(".")
                 } else {
-                    append("Você já visitou $visitedCount de $totalPoints pontos da rota ")
+                    append(AppLanguage.text(R.string.ui_voce_ja_visitou_de_pontos_da_rota, visitedCount, totalPoints))
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = GreenPrimary)) {
                         append("\"$routeName\"")
                     }
-                    append(". Siga explorando para concluir!")
+                    append(AppLanguage.text(R.string.ui_siga_explorando_para_concluir))
                 }
             },
             fontSize = 14.sp,
@@ -362,7 +356,7 @@ private fun CongratsSection(
 private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -387,14 +381,14 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "RECOMPENSA OFICIAL",
+                        text = AppLanguage.text(R.string.ui_recompensa_oficial),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.55.sp,
                         color = CompassBrown
                     )
                     Text(
-                        text = "Guaranás",
+                        text = AppLanguage.text(R.string.ui_guaranas),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 24.sp,
@@ -416,9 +410,9 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
                 ) {
                     Text(
                         text = if (completed) {
-                            "+${state.guaranasGained} guaranás de recompensa da rota"
+                            AppLanguage.text(R.string.ui_guaranas_de_recompensa_da_rota, state.guaranasGained)
                         } else {
-                            "+${state.guaranasGained} guaranás ao concluir todos os pontos"
+                            AppLanguage.text(R.string.ui_guaranas_ao_concluir_todos_os_pontos, state.guaranasGained)
                         },
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -427,9 +421,9 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Saldo atual: ${state.balance} guaranás",
+                        text = AppLanguage.text(R.string.ui_saldo_atual_guaranas, state.balance),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
                         color = BodyText
                     )
@@ -437,7 +431,7 @@ private fun RewardCard(state: ConclusaoUiState, completed: Boolean) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Use seus guaranás em benefícios e experiências nas rotas oficiais de Manaus.",
+                text = AppLanguage.text(R.string.ui_use_seus_guaranas_em_beneficios_e_experiencias),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
@@ -463,7 +457,7 @@ private fun EtapasCard(stages: List<RouteStage>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Pontos da Rota (${visitedCount}/${stages.size})",
+                    text = AppLanguage.text(R.string.ui_pontos_da_rota, visitedCount, stages.size),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 24.sp,
@@ -473,7 +467,7 @@ private fun EtapasCard(stages: List<RouteStage>) {
                 )
                 if (stages.isNotEmpty()) {
                     Text(
-                        text = "${visitedCount * 100 / stages.size}% Completa",
+                        text = AppLanguage.text(R.string.ui_completa, visitedCount * 100 / stages.size),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 16.sp,
@@ -496,7 +490,7 @@ private fun EtapasCard(stages: List<RouteStage>) {
 private fun EtapaRow(stage: RouteStage) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp
     ) {
         Row(
@@ -530,9 +524,9 @@ private fun EtapaRow(stage: RouteStage) {
                     color = NavyText
                 )
                 Text(
-                    text = if (stage.visited) "Visitado" else "Pendente",
+                    text = if (stage.visited) AppLanguage.text(R.string.ui_visitado) else AppLanguage.text(R.string.ui_pendente),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
                     letterSpacing = 0.5.sp,
                     color = if (stage.visited) BodyText else CompassBrown
@@ -569,9 +563,9 @@ private fun ActionButtons(
                 .fillMaxWidth()
                 .height(48.dp)
                 .clickable {
-                    val rota = routeName ?: "minha rota"
-                    val text = "Acabei de visitar $visitedCount de $totalPoints pontos da " +
-                        "rota \"$rota\" no app PassaNorte! #PassaNorte"
+                    val rota = routeName ?: AppLanguage.text(R.string.ui_minha_rota)
+                    val text = AppLanguage.text(R.string.ui_acabei_de_visitar_de_pontos_da, visitedCount, totalPoints) +
+                        AppLanguage.text(R.string.ui_rota_no_app_passanorte_passanorte, rota)
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, text)
@@ -589,7 +583,7 @@ private fun ActionButtons(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Compartilhar Minha Conquista",
+                    text = AppLanguage.text(R.string.ui_compartilhar_minha_conquista),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 20.sp,
@@ -612,17 +606,17 @@ private fun ActionButtons(
                 Icon(
                     Icons.Rounded.ArrowForward,
                     contentDescription = null,
-                    tint = Color(0xFF005137),
+                    tint = GreenDeep,
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Explorar Próxima Rota Sugerida",
+                    text = AppLanguage.text(R.string.ui_explorar_proxima_rota_sugerida),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 20.sp,
                     letterSpacing = 0.1.sp,
-                    color = Color(0xFF005137)
+                    color = GreenDeep
                 )
             }
         }

@@ -1,5 +1,14 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.ui.localizedName
+import br.edu.uea.passanorte.AppLanguage
+import androidx.compose.ui.res.stringResource
+import br.edu.uea.passanorte.ui.components.LanguageSelector
+import br.edu.uea.passanorte.ui.theme.RiverText
+import br.edu.uea.passanorte.ui.theme.AppError
+import br.edu.uea.passanorte.ui.theme.HeroBrush
+import br.edu.uea.passanorte.ui.theme.OnGreenPrimary
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +40,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Public
@@ -55,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -85,7 +92,7 @@ import br.edu.uea.passanorte.ui.viewmodels.AuthViewModel
 import br.edu.uea.passanorte.ui.viewmodels.PerfilViewModel
 
 private val OnlineGreen = Color(0xFF00855D)
-private val ErrorRed = Color(0xFFB3261E)
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -139,7 +146,6 @@ fun PerfilScreen(navController: NavHostController) {
                     onToggleInteresse = viewModel::toggleInterest
                 )
                 PreferenciasCard(
-                    onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
 
 
                     modoOffline = state.preferencias.modoOffline,
@@ -164,17 +170,17 @@ fun PerfilScreen(navController: NavHostController) {
                     Icon(
                         Icons.Rounded.Save,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = OnGreenPrimary,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (state.saving) "Salvando..." else "Salvar Perfil e Preferências",
+                        text = if (state.saving) AppLanguage.text(R.string.ui_salvando) else AppLanguage.text(R.string.ui_salvar_perfil_e_preferencias),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 20.sp,
                         letterSpacing = 0.1.sp,
-                        color = Color.White
+                        color = OnGreenPrimary
                     )
                 }
             }
@@ -183,7 +189,7 @@ fun PerfilScreen(navController: NavHostController) {
                 Text(
                     text = mensagem,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     color = GreenPrimary,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -195,8 +201,8 @@ fun PerfilScreen(navController: NavHostController) {
                 Text(
                     text = erro,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = ErrorRed,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppError,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
@@ -211,9 +217,9 @@ fun PerfilScreen(navController: NavHostController) {
                     }
                 }) {
                     Text(
-                        text = "Sair da conta",
+                        text = AppLanguage.text(R.string.ui_sair_da_conta),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.25.sp,
                         color = CompassBrown
                     )
@@ -240,7 +246,7 @@ private fun Header() {
         Image(
             painter = painterResource(R.drawable.logo_passanorte),
             contentDescription = "PassaNorte",
-            modifier = Modifier.size(width = 59.dp, height = 32.dp)
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(8.dp))
         Column {
@@ -252,48 +258,14 @@ private fun Header() {
                 color = NavyText
             )
             Text(
-                text = "Perfil",
+                text = AppLanguage.text(R.string.ui_perfil),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.5.sp,
                 color = GreenPrimary
             )
         }
-        Spacer(Modifier.weight(1f))
-        Box {
-            Icon(
-                Icons.Rounded.NotificationsNone,
-                contentDescription = "Notificações",
-                tint = NavyText,
-                modifier = Modifier
-                    .size(44.dp)
-                    .padding(12.dp)
-            )
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(CompassBrown)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFD3E4FE))
-                .padding(2.dp)
-        ) {
-            Image(
-                painter = painterResource(R.drawable.profile_marina),
-                contentDescription = "Perfil",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-            )
-        }
+
     }
 }
 
@@ -301,7 +273,7 @@ private fun Header() {
 private fun ProfileCard(user: MeResponse?, saldo: Long) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -336,13 +308,13 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                             .size(96.dp)
                             .clip(CircleShape)
                             .background(
-                                Brush.linearGradient(listOf(GreenPrimary, Color(0xFFFE932C)))
+                                HeroBrush
                             )
                             .padding(4.dp)
                     ) {
                         Image(
                             painter = painterResource(R.drawable.profile_marina),
-                            contentDescription = "Foto do perfil",
+                            contentDescription = AppLanguage.text(R.string.ui_foto_do_perfil),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -361,8 +333,8 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.Edit,
-                            contentDescription = "Alterar foto do perfil",
-                            tint = Color.White,
+                            contentDescription = AppLanguage.text(R.string.ui_alterar_foto_do_perfil),
+                            tint = OnGreenPrimary,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -370,7 +342,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = user?.let { "${it.name} ${it.surname}".trim() } ?: "Explorador(a)",
+                    text = user?.let { "${it.name} ${it.surname}".trim() } ?: AppLanguage.text(R.string.ui_explorador_a),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 32.sp,
@@ -401,7 +373,7 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Explorador(a) • Saldo: $saldo guaranás",
+                            text = AppLanguage.text(R.string.ui_explorador_a_saldo_guaranas, saldo),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 16.sp,
@@ -443,9 +415,9 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "PASSAPORTE DIGITAL",
+                                text = AppLanguage.text(R.string.ui_passaporte_digital),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 lineHeight = 16.sp,
                                 letterSpacing = 0.55.sp,
                                 color = BodyText
@@ -470,17 +442,17 @@ private fun ProfileCard(user: MeResponse?, saldo: Long) {
                                 Icon(
                                     Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFFF5FFF7),
+                                    tint = OnGreenPrimary,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = "Ativo",
+                                    text = AppLanguage.text(R.string.ui_ativo),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     lineHeight = 16.sp,
                                     letterSpacing = 0.5.sp,
-                                    color = Color(0xFFF5FFF7)
+                                    color = OnGreenPrimary
                                 )
                             }
                         }
@@ -505,7 +477,7 @@ private fun ConquistasSection(routesCompleted: Int, balance: Long) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Conquistas na Região",
+                text = AppLanguage.text(R.string.ui_conquistas_na_regiao),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 24.sp,
@@ -514,7 +486,7 @@ private fun ConquistasSection(routesCompleted: Int, balance: Long) {
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "Passaporte Norte",
+                text = AppLanguage.text(R.string.ui_passaporte_norte),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
@@ -531,14 +503,14 @@ private fun ConquistasSection(routesCompleted: Int, balance: Long) {
                 icone = { Icon(Icons.Rounded.Route, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp)) },
                 iconeBg = GreenPrimary.copy(alpha = 0.1f),
                 valor = routesCompleted.toString(),
-                label = "Rotas Concluídas",
+                label = AppLanguage.text(R.string.ui_rotas_concluidas),
                 modifier = Modifier.weight(1f)
             )
             ConquistaCard(
-                icone = { Icon(Icons.Rounded.Redeem, contentDescription = null, tint = Color(0xFF006194), modifier = Modifier.size(20.dp)) },
-                iconeBg = Color(0x1A006194),
+                icone = { Icon(Icons.Rounded.Redeem, contentDescription = null, tint = RiverText, modifier = Modifier.size(20.dp)) },
+                iconeBg = LogoRing,
                 valor = balance.toString(),
-                label = "Guaranás\nem Saldo",
+                label = AppLanguage.text(R.string.ui_guaranas_nem_saldo),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -555,7 +527,7 @@ private fun ConquistaCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = modifier.height(120.dp)
     ) {
@@ -586,7 +558,7 @@ private fun ConquistaCard(
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 13.75.sp,
                 letterSpacing = 0.5.sp,
                 color = BodyText,
@@ -606,7 +578,7 @@ private fun DadosCadastraisCard(
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -631,7 +603,7 @@ private fun DadosCadastraisCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Dados Cadastrais",
+                        text = AppLanguage.text(R.string.ui_dados_cadastrais),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 28.sp,
@@ -639,9 +611,9 @@ private fun DadosCadastraisCard(
                     )
                 }
                 Text(
-                    text = "Sincronizado",
+                    text = AppLanguage.text(R.string.ui_sincronizado),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
                     letterSpacing = 0.5.sp,
                     color = BodyText
@@ -650,27 +622,27 @@ private fun DadosCadastraisCard(
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 EditableLabeledIconField(
-                    label = "Nome Completo",
+                    label = AppLanguage.text(R.string.ui_nome_completo),
                     valor = nomeCompleto,
                     onValorChange = onNomeCompletoChange,
                     icone = Icons.Rounded.Person
                 )
-                LabeledIconField("E-mail", user?.email ?: "", Icons.Rounded.Email)
+                LabeledIconField(AppLanguage.text(R.string.ui_e_mail), user?.email ?: "", Icons.Rounded.Email)
                 EditableLabeledIconField(
-                    label = "Telefone WhatsApp",
+                    label = AppLanguage.text(R.string.ui_telefone_whatsapp),
                     valor = telefone,
                     onValorChange = onTelefoneChange,
                     icone = Icons.Rounded.Phone,
-                    placeholder = "Não informado — salve no perfil para atualizar"
+                    placeholder = AppLanguage.text(R.string.ui_nao_informado_salve_no_perfil_para_atualizar)
                 )
                 LabeledIconField(
-                    "CPF / Documento",
-                    "Não exibido por privacidade",
+                    AppLanguage.text(R.string.ui_cpf_documento),
+                    AppLanguage.text(R.string.ui_nao_exibido_por_privacidade),
                     Icons.Rounded.Badge,
                     bloqueado = true
                 )
                 LabeledIconField(
-                    "País de Residência",
+                    AppLanguage.text(R.string.ui_pais_de_residencia),
                     user?.countryOfOrigin?.takeIf { it.isNotBlank() } ?: "—",
                     Icons.Rounded.Public,
                     bloqueado = true
@@ -691,7 +663,7 @@ private fun LabeledIconField(
         Text(
             text = label,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             lineHeight = 16.sp,
             letterSpacing = 0.5.sp,
             color = BodyText,
@@ -738,7 +710,7 @@ private fun EditableLabeledIconField(
         Text(
             text = label,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             lineHeight = 16.sp,
             letterSpacing = 0.5.sp,
             color = BodyText,
@@ -797,7 +769,7 @@ private fun InteressesCard(
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -813,7 +785,7 @@ private fun InteressesCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Meus Interesses Turísticos",
+                    text = AppLanguage.text(R.string.ui_meus_interesses_turisticos),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 28.sp,
@@ -822,7 +794,7 @@ private fun InteressesCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Personalize sugestões da Guia IA e notificações de eventos próximos.",
+                text = AppLanguage.text(R.string.ui_personalize_sugestoes_da_guia_ia_e_notificacoes),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
@@ -835,7 +807,7 @@ private fun InteressesCard(
             ) {
                 if (categories.isEmpty()) {
                     Text(
-                        text = "Carregando categorias disponíveis...",
+                        text = AppLanguage.text(R.string.ui_carregando_categorias_disponiveis),
                         fontSize = 12.sp,
                         letterSpacing = 0.25.sp,
                         color = MutedText
@@ -843,7 +815,7 @@ private fun InteressesCard(
                 }
                 categories.forEach { categoria ->
                     InteresseChip(
-                        texto = categoria.name,
+                        texto = categoria.localizedName(),
                         selecionado = categoria.id in interesses,
                         onClick = { onToggleInteresse(categoria.id) }
                     )
@@ -870,7 +842,7 @@ private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Un
                 Icon(
                     Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = OnGreenPrimary,
                     modifier = Modifier.size(11.dp)
                 )
             } else {
@@ -885,10 +857,10 @@ private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Un
             Text(
                 text = texto,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
-                color = if (selecionado) Color.White else NavyText
+                color = if (selecionado) OnGreenPrimary else NavyText
             )
         }
     }
@@ -896,15 +868,12 @@ private fun InteresseChip(texto: String, selecionado: Boolean, onClick: () -> Un
 
 @Composable
 private fun PreferenciasCard(
-    onNotifications: () -> Unit,
-
-
     modoOffline: Boolean,
     onModoOfflineChange: (Boolean) -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = Color.White,
+        color = AppSurface,
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -920,7 +889,7 @@ private fun PreferenciasCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Preferências do Aplicativo",
+                    text = AppLanguage.text(R.string.ui_preferencias_do_aplicativo),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 28.sp,
@@ -929,14 +898,13 @@ private fun PreferenciasCard(
             }
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.TextButton(onClick = onNotifications) {
-                    Text("Preferências de notificações")
-                }
+                Text(stringResource(R.string.app_language), color = NavyText)
+                LanguageSelector()
                 PreferenciaRow(
                     icone = { Icon(Icons.Rounded.Map, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(17.dp)) },
                     iconeBg = GreenPrimary.copy(alpha = 0.1f),
-                    titulo = "Modo Trilha Offline",
-                    descricao = "Baixar mapas para áreas sem sinal fluvial",
+                    titulo = AppLanguage.text(R.string.ui_modo_trilha_offline),
+                    descricao = AppLanguage.text(R.string.ui_baixar_mapas_para_areas_sem_sinal_fluvial),
                     checked = modoOffline,
                     onChange = onModoOfflineChange
                 )
@@ -1000,7 +968,7 @@ private fun PreferenciaRow(
                 modifier = Modifier
                     .size(19.dp)
                     .clip(RoundedCornerShape(2.5.dp))
-                    .background(if (checked) GreenPrimary else Color.White)
+                    .background(if (checked) GreenPrimary else AppSurface)
                     .border(
                         width = if (checked) 0.dp else 1.dp,
                         color = if (checked) Color.Transparent else Color(0xFF767676),
@@ -1012,7 +980,7 @@ private fun PreferenciaRow(
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = OnGreenPrimary,
                         modifier = Modifier.size(13.dp)
                     )
                 }

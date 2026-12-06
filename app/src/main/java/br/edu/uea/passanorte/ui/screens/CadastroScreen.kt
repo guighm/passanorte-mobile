@@ -1,5 +1,14 @@
 package br.edu.uea.passanorte.ui.screens
 
+import br.edu.uea.passanorte.ui.localizedName
+import br.edu.uea.passanorte.AppLanguage
+import br.edu.uea.passanorte.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import br.edu.uea.passanorte.ui.theme.DividerBlue
+import br.edu.uea.passanorte.ui.theme.AppError
+import br.edu.uea.passanorte.ui.theme.OnGreenPrimary
+import br.edu.uea.passanorte.ui.theme.AppSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +68,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -88,9 +97,6 @@ import br.edu.uea.passanorte.ui.theme.MutedText
 import br.edu.uea.passanorte.ui.theme.NavyText
 import br.edu.uea.passanorte.ui.viewmodels.AuthState
 import br.edu.uea.passanorte.ui.viewmodels.AuthViewModel
-
-private val ProgressTrack = Color(0xFFD3E4FE)
-private val FieldErrorColor = Color(0xFFB3261E)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -154,7 +160,7 @@ fun CadastroScreen(navController: NavHostController) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Voltar",
+                    contentDescription = AppLanguage.text(R.string.ui_voltar),
                     tint = NavyText,
                     modifier = Modifier.size(14.dp)
                 )
@@ -168,17 +174,12 @@ fun CadastroScreen(navController: NavHostController) {
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Rounded.WorkspacePremium,
-                        contentDescription = null,
-                        tint = GreenPrimary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Image(painterResource(R.drawable.logo_passanorte), null, Modifier.size(24.dp))
                     Spacer(Modifier.size(4.dp))
                     Text(
-                        text = "Passaporte Oficial",
+                        text = AppLanguage.text(R.string.ui_passaporte_oficial),
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp,
                         color = GreenPrimary
                     )
@@ -194,7 +195,7 @@ fun CadastroScreen(navController: NavHostController) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Rounded.HelpOutline,
-                    contentDescription = "Ajuda",
+                    contentDescription = AppLanguage.text(R.string.ui_ajuda),
                     tint = NavyText,
                     modifier = Modifier.size(17.dp)
                 )
@@ -210,7 +211,7 @@ fun CadastroScreen(navController: NavHostController) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Crie sua conta",
+                text = AppLanguage.text(R.string.ui_crie_sua_conta),
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -220,7 +221,7 @@ fun CadastroScreen(navController: NavHostController) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Explore o Norte e ganhe guaranás ao visitar pontos turísticos.",
+                text = AppLanguage.text(R.string.ui_explore_o_norte_e_ganhe_guaranas_ao),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
@@ -236,14 +237,14 @@ fun CadastroScreen(navController: NavHostController) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LabeledIconField(
                 icon = { Icon(Icons.Rounded.Person, null, tint = MutedText, modifier = Modifier.size(20.dp)) },
-                label = "Nome Completo",
+                label = AppLanguage.text(R.string.ui_nome_completo),
                 value = nome,
                 onValueChange = { nome = it },
                 errorMessage = errors["nome"]
             )
             LabeledIconField(
                 icon = { Icon(Icons.Rounded.MailOutline, null, tint = MutedText, modifier = Modifier.size(20.dp)) },
-                label = "E-mail Pessoal",
+                label = AppLanguage.text(R.string.ui_e_mail_pessoal),
                 value = email,
                 onValueChange = { email = it },
                 errorMessage = errors["email"],
@@ -258,7 +259,7 @@ fun CadastroScreen(navController: NavHostController) {
             )
             LabeledIconField(
                 icon = { Icon(Icons.Rounded.Lock, null, tint = MutedText, modifier = Modifier.size(20.dp)) },
-                label = "Senha de Acesso",
+                label = AppLanguage.text(R.string.ui_senha_de_acesso),
                 value = senha,
                 onValueChange = { senha = it },
                 errorMessage = errors["senha"],
@@ -266,9 +267,9 @@ fun CadastroScreen(navController: NavHostController) {
                 else PasswordVisualTransformation(),
                 trailing = {
                     Text(
-                        text = if (mostrarSenha) "Ocultar" else "Mostrar",
+                        text = if (mostrarSenha) AppLanguage.text(R.string.ui_ocultar) else AppLanguage.text(R.string.ui_mostrar),
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = GreenPrimary,
                         modifier = Modifier.clickable { mostrarSenha = !mostrarSenha }
                     )
@@ -277,7 +278,7 @@ fun CadastroScreen(navController: NavHostController) {
             // Phone with DDI
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
+                color = AppSurface,
                 shadowElevation = 1.dp,
                 modifier = Modifier.height(56.dp)
             ) {
@@ -307,7 +308,7 @@ fun CadastroScreen(navController: NavHostController) {
                             Text(
                                 text = "+55",
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
                                 color = NavyText
                             )
@@ -322,9 +323,9 @@ fun CadastroScreen(navController: NavHostController) {
                     Spacer(Modifier.size(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "WhatsApp / Celular",
+                            text = AppLanguage.text(R.string.ui_whatsapp_celular),
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = BodyText
                         )
@@ -334,7 +335,7 @@ fun CadastroScreen(navController: NavHostController) {
                             visualTransformation = PhoneMask,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            textStyle = TextStyle(
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 fontSize = 16.sp,
                                 lineHeight = 24.sp,
                                 letterSpacing = 0.5.sp,
@@ -365,9 +366,9 @@ fun CadastroScreen(navController: NavHostController) {
                             )
                             Spacer(Modifier.size(4.dp))
                             Text(
-                                text = "Tipo de Documentação",
+                                text = AppLanguage.text(R.string.ui_tipo_de_documentacao),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
                                 color = BodyText
                             )
@@ -381,9 +382,9 @@ fun CadastroScreen(navController: NavHostController) {
                             )
                             Spacer(Modifier.size(2.dp))
                             Text(
-                                text = "Seguro & Criptografado",
+                                text = AppLanguage.text(R.string.ui_seguro_criptografado),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
                                 color = GreenPrimary
                             )
@@ -393,12 +394,12 @@ fun CadastroScreen(navController: NavHostController) {
                     // Segmented toggle
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = ProgressTrack
+                        color = DividerBlue
                     ) {
                         Row(Modifier.padding(4.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (usarCpf) Color.White else ProgressTrack,
+                                color = if (usarCpf) AppSurface else DividerBlue,
                                 shadowElevation = if (usarCpf) 1.dp else 0.dp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
@@ -421,7 +422,7 @@ fun CadastroScreen(navController: NavHostController) {
                                     )
                                     Spacer(Modifier.size(4.dp))
                                     Text(
-                                        text = "CPF (Brasileiro)",
+                                        text = AppLanguage.text(R.string.ui_cpf_brasileiro),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.5.sp,
@@ -432,7 +433,7 @@ fun CadastroScreen(navController: NavHostController) {
                             Spacer(Modifier.size(4.dp))
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (!usarCpf) Color.White else ProgressTrack,
+                                color = if (!usarCpf) AppSurface else DividerBlue,
                                 shadowElevation = if (!usarCpf) 1.dp else 0.dp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
@@ -469,7 +470,7 @@ fun CadastroScreen(navController: NavHostController) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
+                        color = AppSurface,
                         shadowElevation = 1.dp
                     ) {
                         Row(
@@ -487,9 +488,9 @@ fun CadastroScreen(navController: NavHostController) {
                             Spacer(Modifier.size(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = if (usarCpf) "Número do CPF" else "Número do Passaporte",
+                                    text = if (usarCpf) AppLanguage.text(R.string.ui_numero_do_cpf) else AppLanguage.text(R.string.ui_numero_do_passaporte),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.5.sp,
                                     color = BodyText
                                 )
@@ -501,7 +502,7 @@ fun CadastroScreen(navController: NavHostController) {
                                         visualTransformation = CpfMask,
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                        textStyle = TextStyle(
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
                                             fontSize = 16.sp,
                                             lineHeight = 24.sp,
                                             letterSpacing = 0.4.sp,
@@ -513,7 +514,7 @@ fun CadastroScreen(navController: NavHostController) {
                                         value = passaporte,
                                         onValueChange = { passaporte = it },
                                         singleLine = true,
-                                        textStyle = TextStyle(
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
                                             fontSize = 16.sp,
                                             lineHeight = 24.sp,
                                             letterSpacing = 0.4.sp,
@@ -526,7 +527,7 @@ fun CadastroScreen(navController: NavHostController) {
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (usarCpf) "Somente dígitos (11 números do CPF)." else "Passaporte estrangeiro sem máscara.",
+                        text = if (usarCpf) AppLanguage.text(R.string.ui_somente_digitos_11_numeros_do_cpf) else AppLanguage.text(R.string.ui_passaporte_estrangeiro_sem_mascara),
                         fontSize = 10.sp,
                         color = MutedText,
                         modifier = Modifier.padding(horizontal = 8.dp)
@@ -537,7 +538,7 @@ fun CadastroScreen(navController: NavHostController) {
             // Country selector
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
+                color = AppSurface,
                 shadowElevation = 1.dp,
                 modifier = Modifier.height(56.dp)
             ) {
@@ -556,9 +557,9 @@ fun CadastroScreen(navController: NavHostController) {
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "País de Residência",
+                            text = AppLanguage.text(R.string.ui_pais_de_residencia),
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = BodyText
                         )
@@ -569,7 +570,7 @@ fun CadastroScreen(navController: NavHostController) {
                                 value = pais,
                                 onValueChange = { pais = it },
                                 singleLine = true,
-                                textStyle = TextStyle(
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = 16.sp,
                                     letterSpacing = 0.5.sp,
                                     color = NavyText
@@ -606,17 +607,17 @@ fun CadastroScreen(navController: NavHostController) {
                         )
                         Spacer(Modifier.size(4.dp))
                         Text(
-                            text = "Interesses",
+                            text = AppLanguage.text(R.string.ui_interesses),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = BodyText
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(
-                            text = "Opcional",
+                            text = AppLanguage.text(R.string.ui_opcional),
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                             color = MutedText
                         )
@@ -637,13 +638,13 @@ fun CadastroScreen(navController: NavHostController) {
                                 },
                                 label = {
                                     Text(
-                                        text = categoria.name,
+                                        text = categoria.localizedName(),
                                         fontSize = 12.sp,
                                         letterSpacing = 0.25.sp
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color.White,
+                                    containerColor = AppSurface,
                                     labelColor = BodyText,
                                     selectedContainerColor = Mint,
                                     selectedLabelColor = GreenPrimary
@@ -656,7 +657,7 @@ fun CadastroScreen(navController: NavHostController) {
             // Terms card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
+                color = AppSurface,
                 shadowElevation = 1.dp
             ) {
                 Row(
@@ -679,22 +680,22 @@ fun CadastroScreen(navController: NavHostController) {
                             Icon(
                                 Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = OnGreenPrimary,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                     Spacer(Modifier.size(8.dp))
                     val annotated = buildAnnotatedString {
-                        append("Li e aceito os ")
+                        append(AppLanguage.text(R.string.ui_li_e_aceito_os))
                         pushStyle(SpanStyle(color = GreenPrimary, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
-                        append("Termos de Uso")
+                        append(AppLanguage.text(R.string.ui_termos_de_uso))
                         pop()
-                        append(" e a ")
+                        append(AppLanguage.text(R.string.ui_e_a))
                         pushStyle(SpanStyle(color = GreenPrimary, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
-                        append("Política de Privacidade")
+                        append(AppLanguage.text(R.string.ui_politica_de_privacidade))
                         pop()
-                        append(" da expedição PassaNorte.")
+                        append(AppLanguage.text(R.string.ui_da_expedicao_passanorte))
                     }
                     Text(
                         text = annotated,
@@ -742,7 +743,7 @@ fun CadastroScreen(navController: NavHostController) {
                 },
                 enabled = !registering,
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = OnGreenPrimary),
                 modifier = Modifier
                     .shadow(2.dp, RoundedCornerShape(50))
                     .fillMaxWidth()
@@ -750,13 +751,13 @@ fun CadastroScreen(navController: NavHostController) {
             ) {
                 if (registering) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = OnGreenPrimary,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Criando conta…",
+                        text = AppLanguage.text(R.string.ui_criando_conta),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.1.sp
@@ -769,7 +770,7 @@ fun CadastroScreen(navController: NavHostController) {
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Confirmar Cadastro",
+                        text = AppLanguage.text(R.string.ui_confirmar_cadastro),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.1.sp
@@ -786,7 +787,7 @@ fun CadastroScreen(navController: NavHostController) {
                 Text(
                     text = it,
                     fontSize = 12.sp,
-                    color = FieldErrorColor,
+                    color = AppError,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -817,7 +818,7 @@ fun CadastroScreen(navController: NavHostController) {
             )
             Spacer(Modifier.size(4.dp))
             Text(
-                text = "PASSAPORTE TURÍSTICO INTEGRADO",
+                text = AppLanguage.text(R.string.ui_passaporte_turistico_integrado),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.55.sp,
@@ -838,13 +839,13 @@ fun CadastroScreen(navController: NavHostController) {
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Já tem uma conta? ",
+                text = AppLanguage.text(R.string.ui_ja_tem_uma_conta),
                 fontSize = 14.sp,
                 letterSpacing = 0.25.sp,
                 color = BodyText
             )
             Text(
-                text = "Entrar",
+                text = AppLanguage.text(R.string.ui_entrar),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.1.sp,
@@ -869,7 +870,7 @@ private fun LabeledIconField(
     Column {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = Color.White,
+            color = AppSurface,
             shadowElevation = 1.dp,
             modifier = Modifier.height(56.dp)
         ) {
@@ -885,7 +886,7 @@ private fun LabeledIconField(
                     Text(
                         text = label,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp,
                         color = BodyText
                     )
@@ -895,7 +896,7 @@ private fun LabeledIconField(
                         singleLine = true,
                         keyboardOptions = keyboardOptions,
                         visualTransformation = visualTransformation,
-                        textStyle = TextStyle(
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = 16.sp,
                             lineHeight = 24.sp,
                             letterSpacing = 0.5.sp,
@@ -916,7 +917,7 @@ private fun FieldError(message: String?) {
         Text(
             text = message,
             fontSize = 11.sp,
-            color = FieldErrorColor,
+            color = AppError,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp)
         )
     }
@@ -1002,19 +1003,19 @@ private fun validateCadastro(
     termosAceitos: Boolean,
 ): Map<String, String> {
     val errors = mutableMapOf<String, String>()
-    if (nome.trim().length < 2) errors["nome"] = "Informe seu nome completo."
-    if (!email.trim().contains('@')) errors["email"] = "Informe um e-mail válido."
-    if (senha.length < 8) errors["senha"] = "A senha precisa ter no mínimo 8 caracteres."
+    if (nome.trim().length < 2) errors["nome"] = AppLanguage.text(R.string.ui_informe_seu_nome_completo)
+    if (!email.trim().contains('@')) errors["email"] = AppLanguage.text(R.string.ui_informe_um_e_mail_valido)
+    if (senha.length < 8) errors["senha"] = AppLanguage.text(R.string.ui_a_senha_precisa_ter_no_minimo_8)
     if (telefone.phoneDigits().take(11).length < 10) {
-        errors["phone"] = "Informe DDD + número (10 ou 11 dígitos)."
+        errors["phone"] = AppLanguage.text(R.string.ui_informe_ddd_numero_10_ou_11_digitos)
     }
     if (usarCpf) {
-        if (cpf.phoneDigits().length != 11) errors["doc"] = "O CPF precisa ter 11 dígitos."
+        if (cpf.phoneDigits().length != 11) errors["doc"] = AppLanguage.text(R.string.ui_o_cpf_precisa_ter_11_digitos)
     } else if (passaporte.trim().isEmpty()) {
-        errors["doc"] = "Informe o número do passaporte."
+        errors["doc"] = AppLanguage.text(R.string.ui_informe_o_numero_do_passaporte)
     }
-    if (pais.trim().isEmpty()) errors["pais"] = "Informe o país de residência."
-    if (!termosAceitos) errors["termos"] = "Você precisa aceitar os termos para continuar."
+    if (pais.trim().isEmpty()) errors["pais"] = AppLanguage.text(R.string.ui_informe_o_pais_de_residencia)
+    if (!termosAceitos) errors["termos"] = AppLanguage.text(R.string.ui_voce_precisa_aceitar_os_termos_para_continuar)
     return errors
 }
 

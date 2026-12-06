@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,7 +55,7 @@ class ConclusaoViewModel(app: Application) : AndroidViewModel(app) {
                     val spot = apiCall { container.catalogApi.spot(spotId) }.getOrNull()
                     RouteStage(
                         spotId = spotId,
-                        name = spot?.name ?: "Ponto ${spotId.take(6)}",
+                        name = spot?.name ?: AppLanguage.text(R.string.ui_ponto, spotId.take(6)),
                         visited = enrollment?.visited?.contains(spotId) == true,
                     )
                 }
@@ -63,7 +65,7 @@ class ConclusaoViewModel(app: Application) : AndroidViewModel(app) {
                 route = route,
                 enrollment = enrollment,
                 stages = stages,
-                rewardName = route?.let { "Recompensa da rota ${it.name}" },
+                rewardName = route?.let { AppLanguage.text(R.string.ui_recompensa_da_rota, it.name) },
                 guaranasGained = route?.rewardAmount ?: 0,
                 balance = balanceR.getOrNull()?.balance ?: _state.value.balance,
                 errorMessage = errorText(routeR) ?: errorText(enrollmentR),

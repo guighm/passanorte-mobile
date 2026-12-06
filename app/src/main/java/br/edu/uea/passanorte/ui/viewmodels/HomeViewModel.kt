@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui.viewmodels
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,8 +68,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun formatDistance(distance: Double): String = when {
-        distance >= 1000.0 -> "A %.1f km".format(distance / 1000)
-        else -> "A ${distance.toInt()} m"
+        distance >= 1000.0 -> AppLanguage.text(R.string.ui_a_1f_km, distance / 1000)
+        else -> AppLanguage.text(R.string.ui_a_m, distance.toInt())
     }
 
     private fun haversine(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

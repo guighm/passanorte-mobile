@@ -1,5 +1,7 @@
 package br.edu.uea.passanorte.ui
 
+import br.edu.uea.passanorte.R
+import br.edu.uea.passanorte.AppLanguage
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.io.IOException
@@ -18,5 +20,5 @@ suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
 } catch (e: ApiError) {
     Result.failure(e)
 } catch (e: Exception) {
-    Result.failure(ApiError(code = "unexpected", message = e.message ?: "Erro inesperado.", httpStatus = 0))
+    Result.failure(ApiError(code = "unexpected", message = AppLanguage.text(R.string.error_unexpected), httpStatus = 0))
 }

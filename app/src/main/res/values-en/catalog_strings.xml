@@ -1,0 +1,10 @@
+<resources>
+    <string name="catalog_category_culture">Culture</string>
+    <string name="catalog_category_food">Gastronomy</string>
+    <string name="catalog_category_leisure">Leisure</string>
+    <string name="history_translation_loading">Preparing the English translation…</string>
+    <string name="history_translation_unavailable">Translation unavailable. Showing the original Portuguese text.</string>
+    <string name="history_translation_retry">Try again with Google Translate</string>
+    <string name="history_translation_attribution">Automatic translation powered by Google Translate</string>
+    <string name="history_translation_terms">This service may contain translations powered by Google. Google disclaims all warranties relating to those translations, including accuracy, reliability, merchantability, fitness for a particular purpose, and noninfringement.</string>
+</resources>
