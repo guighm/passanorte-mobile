@@ -707,6 +707,17 @@ fun CadastroScreen(navController: NavHostController) {
                 }
             }
             FieldError(errors["termos"])
+            authError?.let {
+                Text(
+                    text = it,
+                    fontSize = 12.sp,
+                    color = FieldErrorColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
+                )
+            }
             // Confirm button
             Button(
                 onClick = {
@@ -781,17 +792,6 @@ fun CadastroScreen(navController: NavHostController) {
                         modifier = Modifier.size(12.dp)
                     )
                 }
-            }
-            authError?.let {
-                Text(
-                    text = it,
-                    fontSize = 12.sp,
-                    color = FieldErrorColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp)
-                )
             }
         }
 

@@ -75,6 +75,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.edu.uea.passanorte.R
 import br.edu.uea.passanorte.Routes
+import br.edu.uea.passanorte.ui.components.MarkdownText
 import br.edu.uea.passanorte.ui.components.PassaNorteBottomBar
 import br.edu.uea.passanorte.ui.components.navigateFromBottomBar
 import br.edu.uea.passanorte.ui.theme.AppBackground
@@ -477,11 +478,8 @@ private fun IaBubble(texto: String, hora: String) {
                 shadowElevation = 1.dp,
                 modifier = Modifier.widthIn(max = 290.dp)
             ) {
-                Text(
+                MarkdownText(
                     text = texto,
-                    fontSize = 14.sp,
-                    lineHeight = 22.75.sp,
-                    letterSpacing = 0.25.sp,
                     color = NavyText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
                 )
